@@ -12,8 +12,10 @@ import {
 } from "lucide-react";
 import { useAuth } from "../lib/AuthContext";
 import { supabase } from "../lib/supabase";
+import ExamByteLogo from "./ExamByteLogo";
 
 const navigation = [
+  { label: "Test Series", href: "/tests" },
   { label: "Study Material", href: "/#study-material" },
   { label: "Bundles", href: "/#bundles" },
   { label: "Contact", href: "/#contact" },
@@ -68,10 +70,8 @@ export default function Header() {
   return (
     <header className="sticky top-0 z-50 border-b border-slate-200/80 bg-white/90 text-slate-900 backdrop-blur dark:border-slate-800 dark:bg-slate-950/90 dark:text-white">
       <div className="mx-auto flex max-w-7xl items-center justify-between px-5 py-4 sm:px-6">
-        <Link
-          to="/"
-          className="text-xl font-extrabold tracking-tight text-slate-900 dark:text-white">
-          Exam<span className="text-amber-500">Byte</span>
+        <Link to="/" aria-label="ExamByte home">
+          <ExamByteLogo />
         </Link>
 
         <nav className="hidden items-center gap-7 md:flex">

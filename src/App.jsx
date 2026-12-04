@@ -10,6 +10,9 @@ import LegalPage from "./pages/LegalPage";
 import { AuthProvider } from "./lib/AuthContext";
 import Account from "./pages/Account";
 import About from "./pages/About";
+import StudyMaterialDetail from "./pages/StudyMaterialDetail";
+import FreeTests from "./pages/FreeTests";
+import FreeTestAttempt from "./pages/FreeTestAttempt";
 
 function ComingSoon({ title }) {
   return (
@@ -639,10 +642,8 @@ export default function App() {
       <AuthProvider>
         <Routes>
           <Route path="/" element={<LandingPage />} />
-          <Route
-            path="/test/:id"
-            element={<ComingSoon title="Practice tests" />}
-          />
+          <Route path="/tests" element={<FreeTests />} />
+          <Route path="/test/:id" element={<FreeTestAttempt />} />
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
           <Route path="/checkout" element={<Checkout />} />
@@ -656,7 +657,7 @@ export default function App() {
 
           <Route path="/terms" element={<TermsPage />} />
           <Route path="/about" element={<About />} />
-
+          <Route path="/notes/:subjectId" element={<StudyMaterialDetail />} />
           <Route path="/refund-policy" element={<RefundPolicyPage />} />
         </Routes>
       </AuthProvider>
