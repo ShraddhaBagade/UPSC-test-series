@@ -247,6 +247,13 @@ export default function FreeTestAttempt() {
     setPreviewError("");
     autoTried.current = false;
     if (id === "preview") {
+      if (id === "preview" && !import.meta.env.DEV) {
+        setLoadError("The local layout preview is not available here.");
+        setLoading(false);
+        return () => {
+          active = false;
+        };
+      }
       setTest({
         id: "preview",
         title: "SSC CHSL Full-Length Mock — Layout Preview",
@@ -281,13 +288,94 @@ export default function FreeTestAttempt() {
           { cache: "no-store" },
         );
         const data = await response.json();
-        if (!response.ok) throw new Error(data.error || "Test unavailable.");
-        if (!active) return;
+
+        if (!response.ok) {
+          throw new Error(data.error || "Test unavailable.");
+        }
+
         const loaded = { ...data.test, questions: data.questions };
+        const saved = readProgress(storageKey, loaded);
+        let restored = null;
+
+        if (saved?.attemptId) {
+          const resumeResponse = await fetch("/api/resume-free-test", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ attemptId: saved.attemptId }),
+          });
+          const resumed = await resumeResponse.json();
+
+          if (
+            !resumeResponse.ok ||
+            resumed.testId !== loaded.id ||
+            resumed.attemptId !== saved.attemptId
+          ) {
+            throw new Error(
+              resumed.error || "Could not restore your saved attempt.",
+            );
+          }
+
+          const startedAt = Date.parse(resumed.startedAt);
+          const endAt = Date.parse(resumed.expiresAt);
+          const submittedAt = resumed.submittedAt
+            ? Date.parse(resumed.submittedAt)
+            : null;
+
+          if (
+            !Number.isFinite(startedAt) ||
+            !Number.isFinite(endAt) ||
+            (resumed.submittedAt && !Number.isFinite(submittedAt))
+          ) {
+            throw new Error("The saved attempt has invalid timing.");
+          }
+
+          let result = null;
+
+          // If the attempt was already submitted, retrieve its score
+          // from the server rather than trusting a cached browser result.
+          if (submittedAt) {
+            const resultResponse = await fetch("/api/submit-free-test", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ attemptId: saved.attemptId }),
+            });
+            const resultData = await resultResponse.json();
+
+            if (!resultResponse.ok) {
+              throw new Error(
+                resultData.error || "Could not restore your test result.",
+              );
+            }
+
+            result = resultData;
+          }
+
+          restored = {
+            ...saved,
+            testId: loaded.id,
+            attemptId: saved.attemptId,
+            candidateName: saved.candidateName || "Student",
+            startedAt,
+            endAt,
+            submittedAt,
+            answers: resumed.answers || {},
+            visited: resumed.visited || {},
+            reviewed: resumed.reviewed || {},
+            result,
+          };
+        }
+
+        if (!active) return;
+
+        setNow(Date.now());
         setTest(loaded);
-        setProgress(readProgress(storageKey, loaded));
+        setProgress(restored);
       } catch (error) {
-        if (active) setLoadError(error.message || "Test unavailable.");
+        if (active) {
+          setTest(null);
+          setProgress(null);
+          setLoadError(error.message || "Test unavailable.");
+        }
       } finally {
         if (active) setLoading(false);
       }
@@ -415,23 +503,55 @@ export default function FreeTestAttempt() {
   const remaining = progress
     ? Math.max(0, Math.ceil((progress.endAt - now) / 1000))
     : 0;
-  const isFullMock = test?.questions.length === 100;
+  const isFullMock = test?.type === "full" || test?.id === "preview";
+
+  // Real tests receive these rules from /api/free-test.
+  // The local preview keeps its own sample timing.
+  const sectionRules = Array.isArray(test?.sections)
+    ? test.sections
+    : test?.id === "preview"
+      ? SECTIONS.map((name) => ({
+          name,
+          questionCount: 25,
+          timeLimitMinutes: sectionMs / 60_000,
+        }))
+      : [];
+
+  let questionCursor = 0;
+  let timeCursorMs = 0;
+
+  const sectionWindows = sectionRules.map((rule) => {
+    const start = questionCursor;
+    const end = start + rule.questionCount;
+    const endsAtMs = timeCursorMs + rule.timeLimitMinutes * 60_000;
+
+    questionCursor = end;
+    timeCursorMs = endsAtMs;
+
+    return { name: rule.name, start, end, endsAtMs };
+  });
+
   const elapsedMs = progress ? Math.max(0, now - progress.startedAt) : 0;
-  const activeSectionIndex = isFullMock
-    ? Math.min(3, Math.floor(elapsedMs / sectionMs))
-    : 0;
-  const sectionStart = activeSectionIndex * 25;
-  const sectionEnd = Math.min(sectionStart + 25, test?.questions.length ?? 0);
-  const sectionEndAt = progress
-    ? Math.min(
-        progress.endAt,
-        progress.startedAt + (activeSectionIndex + 1) * sectionMs,
-      )
-    : 0;
+  const nextSectionIndex = sectionWindows.findIndex(
+    (section) => elapsedMs < section.endsAtMs,
+  );
+  const activeSectionIndex =
+    nextSectionIndex === -1
+      ? Math.max(0, sectionWindows.length - 1)
+      : nextSectionIndex;
+
+  const activeSection = sectionWindows[activeSectionIndex];
+  const sectionStart = activeSection?.start ?? 0;
+  const sectionEnd = activeSection?.end ?? test?.questions.length ?? 0;
+  const sectionEndAt =
+    progress && activeSection
+      ? Math.min(progress.endAt, progress.startedAt + activeSection.endsAtMs)
+      : 0;
   const sectionRemaining = progress
     ? Math.max(0, Math.ceil((sectionEndAt - now) / 1000))
     : 0;
-  const activeSectionName = test?.questions[sectionStart]?.section ?? "";
+  const activeSectionName =
+    activeSection?.name ?? test?.questions[sectionStart]?.section ?? "";
   const answeredCount = test
     ? test.questions.filter((q) => Number.isInteger(progress?.answers[q.id]))
         .length
@@ -550,53 +670,70 @@ export default function FreeTestAttempt() {
 
   const summaryRows =
     test && progress
-      ? (isFullMock ? SECTIONS : [test.questions[0].section]).map(
-          (name, sectionIndex) => {
-            const questions = isFullMock
-              ? test.questions.slice(sectionIndex * 25, sectionIndex * 25 + 25)
-              : test.questions;
-            const answered = questions.filter((q) =>
-              Number.isInteger(progress.answers[q.id]),
-            ).length;
-            const marked = questions.filter((q) =>
-              Boolean(progress.reviewed?.[q.id]),
-            ).length;
-            const notVisited = questions.filter(
-              (q) =>
-                !progress.visited?.[q.id] &&
-                !Number.isInteger(progress.answers[q.id]) &&
-                !progress.reviewed?.[q.id],
-            ).length;
-            return {
-              name,
-              total: questions.length,
-              answered,
-              marked,
-              notVisited,
-              notAnswered: questions.length - answered - notVisited,
-            };
-          },
-        )
+      ? sectionWindows.map(({ name, start, end }) => {
+          const questions = test.questions.slice(start, end);
+          const answered = questions.filter((q) =>
+            Number.isInteger(progress.answers[q.id]),
+          ).length;
+          const marked = questions.filter((q) =>
+            Boolean(progress.reviewed?.[q.id]),
+          ).length;
+          const notVisited = questions.filter(
+            (q) =>
+              !progress.visited?.[q.id] &&
+              !Number.isInteger(progress.answers[q.id]) &&
+              !progress.reviewed?.[q.id],
+          ).length;
+
+          return {
+            name,
+            total: questions.length,
+            answered,
+            marked,
+            notVisited,
+            notAnswered: questions.length - answered - notVisited,
+          };
+        })
       : [];
 
   useEffect(() => {
     if (!attemptTestId || submittedAt || !test) return;
+
     setCurrent((previous) =>
       previous >= sectionStart && previous < sectionEnd
         ? previous
         : sectionStart,
     );
-    if (test.questions[sectionStart] && Date.now() < (progress?.endAt ?? 0)) {
-      const questionId = test.questions[sectionStart].id;
-      setProgress((previous) =>
-        previous.visited?.[questionId]
-          ? previous
-          : {
-              ...previous,
-              visited: { ...previous.visited, [questionId]: true },
-            },
-      );
+
+    const questionId = test.questions[sectionStart]?.id;
+    if (
+      !questionId ||
+      Date.now() >= (progress?.endAt ?? 0) ||
+      progress?.visited?.[questionId]
+    ) {
+      return;
     }
+
+    const startedAt = progress.startedAt;
+    void saveResponse(questionId).then((saved) => {
+      if (!saved) return;
+
+      setProgress((previous) => {
+        if (
+          !previous ||
+          previous.testId !== attemptTestId ||
+          previous.startedAt !== startedAt ||
+          previous.visited?.[questionId]
+        ) {
+          return previous;
+        }
+
+        return {
+          ...previous,
+          visited: { ...previous.visited, [questionId]: true },
+        };
+      });
+    });
   }, [
     attemptTestId,
     submittedAt,
@@ -604,6 +741,7 @@ export default function FreeTestAttempt() {
     sectionStart,
     sectionEnd,
     progress?.endAt,
+    progress?.startedAt,
   ]);
 
   return (
@@ -1006,7 +1144,7 @@ export default function FreeTestAttempt() {
               <nav
                 aria-label="Exam sections"
                 className="grid shrink-0 grid-cols-2 border-b border-[#ccc] bg-[#f5f5f5] sm:grid-cols-4">
-                {SECTIONS.map((name, index) => (
+                {sectionWindows.map(({ name }, index) => (
                   <button
                     key={name}
                     type="button"
