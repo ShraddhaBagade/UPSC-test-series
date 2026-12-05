@@ -2,6 +2,7 @@ import {
   HttpError,
   getSupabaseAdmin,
   requireMethod,
+  requireUser,
   sendJson,
 } from "../serverless/examByteServer.js";
 
@@ -15,13 +16,6 @@ const FREE_IDS = new Set([
   "chsl-ga-free-1",
 ]);
 
-const SECTIONS = [
-  "English",
-  "Reasoning",
-  "Quantitative Aptitude",
-  "General Awareness",
-];
-
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "private, no-store");
 
@@ -34,12 +28,14 @@ export default async function handler(req, res) {
       throw new HttpError(400, "Invalid test attempt.");
     }
 
+    const user = await requireUser(req);
     const supabase = getSupabaseAdmin();
 
     const { data: attempt, error: attemptError } = await supabase
       .from("exambyte_test_attempts")
-      .select("id,test_id,answers,expires_at,submitted_at")
+      .select("id,test_id")
       .eq("id", attemptId)
+      .eq("user_id", user.id)
       .maybeSingle();
 
     if (attemptError) {
@@ -49,17 +45,13 @@ export default async function handler(req, res) {
       throw new HttpError(404, "Test attempt not found.");
     }
 
-    if (Date.now() < Date.parse(attempt.expires_at)) {
-      throw new HttpError(
-        409,
-        "The test is still running. Results are available when time is over.",
-      );
-    }
-
     const { data: test, error: testError } = await supabase
       .from("exambyte_tests")
-      .select("id,exam,test_type,subject,marks_per_correct,deduction_per_wrong")
+      .select(
+        "id,exam,tier_id,test_type,subject,duration_minutes,expected_question_count,access_type,marks_per_correct,deduction_per_wrong",
+      )
       .eq("id", attempt.test_id)
+      .eq("access_type", "free")
       .eq("is_published", true)
       .maybeSingle();
 
@@ -68,6 +60,60 @@ export default async function handler(req, res) {
     }
     if (!test) {
       throw new HttpError(404, "This test is unavailable.");
+    }
+
+    if (
+      test.exam !== "SSC CHSL" ||
+      test.tier_id !== "ssc-chsl-tier-1" ||
+      !["full", "subject"].includes(test.test_type)
+    ) {
+      throw new HttpError(503, "This test is not ready for scoring.");
+    }
+
+    const { data: rules, error: rulesError } = await supabase
+      .from("exambyte_tier_sections")
+      .select("section_name,display_order,question_count,time_limit_minutes")
+      .eq("tier_id", test.tier_id)
+      .order("display_order");
+
+    if (rulesError || !rules?.length) {
+      throw new HttpError(503, "Test sections are not configured.");
+    }
+
+    const rulesValid = rules.every(
+      (rule, index) =>
+        rule.display_order === index + 1 &&
+        Number.isInteger(rule.question_count) &&
+        rule.question_count > 0 &&
+        Number.isInteger(rule.time_limit_minutes) &&
+        rule.time_limit_minutes > 0,
+    );
+
+    const sectionRules =
+      test.test_type === "full"
+        ? rules
+        : rules.filter((rule) => rule.section_name === test.subject);
+
+    const expectedCount = Number(test.expected_question_count);
+    const configuredCount = sectionRules.reduce(
+      (total, rule) => total + rule.question_count,
+      0,
+    );
+    const configuredMinutes = sectionRules.reduce(
+      (total, rule) => total + rule.time_limit_minutes,
+      0,
+    );
+
+    if (
+      !rulesValid ||
+      sectionRules.length === 0 ||
+      (test.test_type === "subject" && sectionRules.length !== 1) ||
+      !Number.isInteger(expectedCount) ||
+      expectedCount <= 0 ||
+      configuredCount !== expectedCount ||
+      configuredMinutes !== test.duration_minutes
+    ) {
+      throw new HttpError(503, "This test is not configured correctly.");
     }
 
     const { data: questions, error: questionError } = await supabase
@@ -80,77 +126,86 @@ export default async function handler(req, res) {
       throw new HttpError(500, "Could not score this test.");
     }
 
-    const expectedCount = test.test_type === "full" ? 100 : 25;
-    const sectionNames = test.test_type === "full" ? SECTIONS : [test.subject];
+    const expectedSections = sectionRules.flatMap((rule) =>
+      Array(rule.question_count).fill(rule.section_name),
+    );
 
     if (
-      test.exam !== "SSC CHSL" ||
       questions.length !== expectedCount ||
       questions.some(
         (question, index) =>
           question.question_number !== index + 1 ||
-          question.section !==
-            (test.test_type === "full"
-              ? SECTIONS[Math.floor(index / 25)]
-              : test.subject),
+          question.section !== expectedSections[index] ||
+          !"ABCD".includes(question.correct_option),
       )
     ) {
       throw new HttpError(503, "This test is not ready for scoring.");
     }
 
-    // Mark the attempt submitted only after its server-side expiry.
-    // A repeated request after submission can safely retrieve the result.
-    if (!attempt.submitted_at) {
-      const endedAt = new Date().toISOString();
-
-      const { data: updated, error: updateError } = await supabase
-        .from("exambyte_test_attempts")
-        .update({ submitted_at: endedAt })
-        .eq("id", attempt.id)
-        .is("submitted_at", null)
-        .lte("expires_at", endedAt)
-        .select("id")
-        .maybeSingle();
-
-      if (updateError) {
-        throw new HttpError(500, "Could not finish your attempt.");
-      }
-
-      if (!updated) {
-        // Another request may have completed it, or the server-side
-        // expiry has not been reached.
-        const { data: latest, error: latestError } = await supabase
-          .from("exambyte_test_attempts")
-          .select("submitted_at")
-          .eq("id", attempt.id)
-          .maybeSingle();
-
-        if (latestError || !latest?.submitted_at) {
-          throw new HttpError(409, "The attempt is not ready to submit yet.");
-        }
-      }
-    }
-
-    const answers = attempt.answers || {};
     const marks = Number(test.marks_per_correct);
     const deduction = Number(test.deduction_per_wrong);
 
     if (
       !Number.isFinite(marks) ||
-      !Number.isFinite(deduction) ||
       marks <= 0 ||
+      !Number.isFinite(deduction) ||
       deduction < 0
     ) {
       throw new HttpError(503, "Test scoring is not configured.");
     }
 
-    const sections = sectionNames.map((section) => ({
-      section,
+    // The database checks expiry using its own clock, marks the attempt
+    // submitted, and returns the answers saved on that attempt.
+    const { data: finished, error: finishError } = await supabase.rpc(
+      "exambyte_finish_free_attempt",
+      { p_attempt_id: attemptId },
+    );
+
+    if (finishError) {
+      console.error("Finishing test attempt failed:", finishError);
+      throw new HttpError(500, "Could not finish your attempt.");
+    }
+
+    const completed = Array.isArray(finished) ? finished[0] : null;
+
+    if (!completed) {
+      throw new HttpError(
+        409,
+        "The test is still running. Results are available when time is over.",
+      );
+    }
+
+    if (
+      completed.test_id !== test.id ||
+      !completed.answers ||
+      typeof completed.answers !== "object" ||
+      Array.isArray(completed.answers)
+    ) {
+      throw new HttpError(500, "Could not read saved answers.");
+    }
+
+    const answers = completed.answers;
+    const questionIds = new Set(questions.map((question) => question.id));
+
+    if (
+      Object.entries(answers).some(
+        ([id, choice]) =>
+          !questionIds.has(id) ||
+          !Number.isInteger(choice) ||
+          choice < 0 ||
+          choice > 3,
+      )
+    ) {
+      throw new HttpError(503, "Saved answers are invalid.");
+    }
+
+    const sections = sectionRules.map((rule) => ({
+      section: rule.section_name,
       correct: 0,
       incorrect: 0,
       unanswered: 0,
       score: 0,
-      maximumScore: 25 * marks,
+      maximumScore: rule.question_count * marks,
     }));
 
     const bySection = new Map(
@@ -159,11 +214,6 @@ export default async function handler(req, res) {
 
     const review = questions.map((question) => {
       const correctIndex = "ABCD".indexOf(question.correct_option);
-
-      if (correctIndex < 0) {
-        throw new HttpError(503, "Test answer key is invalid.");
-      }
-
       const section = bySection.get(question.section);
       const choice = answers[question.id];
 
@@ -194,7 +244,7 @@ export default async function handler(req, res) {
           .reduce((total, section) => total + section.score, 0)
           .toFixed(2),
       ),
-      maximumScore: questions.length * marks,
+      maximumScore: expectedCount * marks,
       correct: sections.reduce((total, section) => total + section.correct, 0),
       incorrect: sections.reduce(
         (total, section) => total + section.incorrect,

@@ -5,6 +5,7 @@ import Header from "../components/Header";
 import Footer from "../components/Footer";
 import { useAuth } from "../lib/AuthContext";
 import { supabase } from "../lib/supabase";
+import { getAuthReturnTo } from "../lib/authReturnTo";
 
 function savedCheckoutEmail() {
   try {
@@ -22,11 +23,7 @@ export default function Login() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
 
-  const requestedDestination = params.get("returnTo");
-
-  const returnTo = ["/checkout", "/my-purchases"].includes(requestedDestination)
-    ? requestedDestination
-    : "/my-purchases";
+  const returnTo = getAuthReturnTo(params.get("returnTo"));
 
   const initialEmail =
     params.get("email")?.trim().toLowerCase() || savedCheckoutEmail();

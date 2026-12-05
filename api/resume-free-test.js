@@ -2,6 +2,7 @@ import {
   HttpError,
   getSupabaseAdmin,
   requireMethod,
+  requireUser,
   sendJson,
 } from "../serverless/examByteServer.js";
 
@@ -19,6 +20,7 @@ export default async function handler(req, res) {
       throw new HttpError(400, "Invalid test attempt.");
     }
 
+    const user = await requireUser(req);
     const supabase = getSupabaseAdmin();
 
     const { data: attempt, error } = await supabase
@@ -27,6 +29,7 @@ export default async function handler(req, res) {
         "id,test_id,started_at,expires_at,submitted_at,answers,visited,reviewed",
       )
       .eq("id", attemptId)
+      .eq("user_id", user.id)
       .maybeSingle();
 
     if (error) {

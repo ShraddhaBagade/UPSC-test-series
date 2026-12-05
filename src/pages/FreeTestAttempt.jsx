@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import { authFetch } from "../lib/authFetch";
+import { useAuth } from "../lib/AuthContext";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
 
@@ -191,7 +193,8 @@ function PaletteLegend() {
 
 export default function FreeTestAttempt() {
   const { id } = useParams();
-  const storageKey = `exambyte-free-test:${id}`;
+  const { user } = useAuth();
+  const storageKey = `exambyte-free-test:${user?.id ?? "local-preview"}:${id}`;
   const previewFast = false;
   const sectionMs = previewFast ? 15_000 : 15 * 60_000;
   const [test, setTest] = useState(null);
@@ -283,7 +286,7 @@ export default function FreeTestAttempt() {
     }
     (async () => {
       try {
-        const response = await fetch(
+        const response = await authFetch(
           `/api/free-test?id=${encodeURIComponent(id)}`,
           { cache: "no-store" },
         );
@@ -298,11 +301,20 @@ export default function FreeTestAttempt() {
         let restored = null;
 
         if (saved?.attemptId) {
-          const resumeResponse = await fetch("/api/resume-free-test", {
+          const resumeResponse = await authFetch("/api/resume-free-test", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ attemptId: saved.attemptId }),
           });
+
+          if (resumeResponse.status === 404) {
+            if (active) {
+              setNow(Date.now());
+              setTest(loaded);
+              setProgress(null);
+            }
+            return;
+          }
           const resumed = await resumeResponse.json();
 
           if (
@@ -334,7 +346,7 @@ export default function FreeTestAttempt() {
           // If the attempt was already submitted, retrieve its score
           // from the server rather than trusting a cached browser result.
           if (submittedAt) {
-            const resultResponse = await fetch("/api/submit-free-test", {
+            const resultResponse = await authFetch("/api/submit-free-test", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({ attemptId: saved.attemptId }),
@@ -410,7 +422,7 @@ export default function FreeTestAttempt() {
       let endAt =
         startedAt + (previewFast ? 60_000 : test.durationMinutes * 60_000);
       if (test.id !== "preview") {
-        const response = await fetch("/api/start-free-test", {
+        const response = await authFetch("/api/start-free-test", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ testId: test.id }),
@@ -437,7 +449,7 @@ export default function FreeTestAttempt() {
         attemptId,
         candidateName: candidateName.trim() || "Student",
         answers: {},
-        visited: { [test.questions[0].id]: true },
+        visited: {},
         reviewed: {},
         startedAt,
         endAt,
@@ -463,7 +475,7 @@ export default function FreeTestAttempt() {
     setSubmitError("");
     setSubmitting(true);
     try {
-      const response = await fetch("/api/submit-free-test", {
+      const response = await authFetch("/api/submit-free-test", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ attemptId: progress.attemptId }),
@@ -583,7 +595,7 @@ export default function FreeTestAttempt() {
     setSaving(true);
     setSubmitError("");
     try {
-      const response = await fetch("/api/save-free-response", {
+      const response = await authFetch("/api/save-free-response", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

@@ -2,6 +2,7 @@ import {
   HttpError,
   getSupabaseAdmin,
   requireMethod,
+  requireUser,
   sendJson,
 } from "../serverless/examByteServer.js";
 
@@ -18,6 +19,7 @@ export default async function handler(req, res) {
 
   try {
     requireMethod(req, "POST");
+    const user = await requireUser(req);
 
     const testId = req.body?.testId;
 
@@ -133,6 +135,7 @@ export default async function handler(req, res) {
       .from("exambyte_test_attempts")
       .insert({
         test_id: testId,
+        user_id: user.id,
         started_at: startedAt.toISOString(),
         expires_at: expiresAt.toISOString(),
       })

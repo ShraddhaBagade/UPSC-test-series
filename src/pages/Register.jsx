@@ -5,19 +5,14 @@ import Header from "../components/Header";
 import Footer from "../components/Footer";
 import { useAuth } from "../lib/AuthContext";
 import { supabase } from "../lib/supabase";
+import { getAuthReturnTo } from "../lib/authReturnTo";
 
 export default function Register() {
   const { user, loading } = useAuth();
   const navigate = useNavigate();
   const [params] = useSearchParams();
 
-  const requestedDestination = params.get("returnTo");
-
-  const returnTo = ["/checkout", "/my-purchases"].includes(
-    requestedDestination,
-  )
-    ? requestedDestination
-    : "/my-purchases";
+  const returnTo = getAuthReturnTo(params.get("returnTo"));
 
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState(
@@ -215,7 +210,6 @@ export default function Register() {
             <form onSubmit={verifyCode} className="mt-7 space-y-5">
               <label className="block text-sm font-semibold">
                 Verification code
-
                 <input
                   required
                   inputMode="numeric"

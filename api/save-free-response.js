@@ -2,6 +2,7 @@ import {
   HttpError,
   getSupabaseAdmin,
   requireMethod,
+  requireUser,
   sendJson,
 } from "../serverless/examByteServer.js";
 
@@ -32,7 +33,22 @@ export default async function handler(req, res) {
       throw new HttpError(400, "Invalid response.");
     }
 
+    const user = await requireUser(req);
     const supabase = getSupabaseAdmin();
+
+    const { data: ownedAttempt, error: ownershipError } = await supabase
+      .from("exambyte_test_attempts")
+      .select("id")
+      .eq("id", attemptId)
+      .eq("user_id", user.id)
+      .maybeSingle();
+
+    if (ownershipError) {
+      throw new HttpError(500, "Could not check this attempt.");
+    }
+    if (!ownedAttempt) {
+      throw new HttpError(404, "Test attempt not found.");
+    }
 
     const { data: saved, error } = await supabase.rpc(
       "exambyte_save_free_response",

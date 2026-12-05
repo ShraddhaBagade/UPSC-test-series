@@ -1,4 +1,11 @@
-import { BrowserRouter as Router, Link, Routes, Route } from "react-router-dom";
+import {
+  BrowserRouter as Router,
+  Link,
+  Navigate,
+  Routes,
+  Route,
+  useLocation,
+} from "react-router-dom";
 import { Clock, Instagram, Mail, MessageCircle } from "lucide-react";
 import LandingPage from "./pages/LandingPage";
 import Login from "./pages/Login";
@@ -7,13 +14,37 @@ import Checkout from "./pages/Checkout";
 import MyPurchases from "./pages/MyPurchases";
 import PaymentResult from "./pages/PaymentResult";
 import LegalPage from "./pages/LegalPage";
-import { AuthProvider } from "./lib/AuthContext";
+import { AuthProvider, useAuth } from "./lib/AuthContext";
 import Account from "./pages/Account";
 import About from "./pages/About";
 import StudyMaterialDetail from "./pages/StudyMaterialDetail";
 import FreeTests from "./pages/FreeTests";
 import FreeTestAttempt from "./pages/FreeTestAttempt";
 
+function RequireExamLogin({ children }) {
+  const { user, loading } = useAuth();
+  const location = useLocation();
+
+  // Only the owner's local Vite layout preview skips login.
+  if (import.meta.env.DEV && location.pathname === "/test/preview") {
+    return children;
+  }
+
+  if (loading) {
+    return (
+      <p className="p-8" role="status">
+        Checking your login…
+      </p>
+    );
+  }
+
+  if (!user) {
+    const returnTo = encodeURIComponent(location.pathname);
+    return <Navigate to={`/login?returnTo=${returnTo}`} replace />;
+  }
+
+  return children;
+}
 function ComingSoon({ title }) {
   return (
     <main className="flex min-h-screen flex-col items-center justify-center bg-[#FBFCFF] px-6 text-center text-slate-900">
@@ -643,7 +674,14 @@ export default function App() {
         <Routes>
           <Route path="/" element={<LandingPage />} />
           <Route path="/tests" element={<FreeTests />} />
-          <Route path="/test/:id" element={<FreeTestAttempt />} />
+          <Route
+            path="/test/:id"
+            element={
+              <RequireExamLogin>
+                <FreeTestAttempt />
+              </RequireExamLogin>
+            }
+          />
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
           <Route path="/checkout" element={<Checkout />} />
