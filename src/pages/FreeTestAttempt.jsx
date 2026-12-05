@@ -300,27 +300,21 @@ export default function FreeTestAttempt() {
         const saved = readProgress(storageKey, loaded);
         let restored = null;
 
-        if (saved?.attemptId) {
-          const resumeResponse = await authFetch("/api/resume-free-test", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ attemptId: saved.attemptId }),
-          });
+        // Ask the server even when this browser has no saved attempt ID.
+        const resumeResponse = await authFetch("/api/resume-free-test", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ testId: loaded.id }),
+        });
 
-          if (resumeResponse.status === 404) {
-            if (active) {
-              setNow(Date.now());
-              setTest(loaded);
-              setProgress(null);
-            }
-            return;
-          }
+        // 404 means this student has not started this test.
+        if (resumeResponse.status !== 404) {
           const resumed = await resumeResponse.json();
 
           if (
             !resumeResponse.ok ||
             resumed.testId !== loaded.id ||
-            resumed.attemptId !== saved.attemptId
+            typeof resumed.attemptId !== "string"
           ) {
             throw new Error(
               resumed.error || "Could not restore your saved attempt.",
@@ -343,13 +337,11 @@ export default function FreeTestAttempt() {
 
           let result = null;
 
-          // If the attempt was already submitted, retrieve its score
-          // from the server rather than trusting a cached browser result.
           if (submittedAt) {
             const resultResponse = await authFetch("/api/submit-free-test", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ attemptId: saved.attemptId }),
+              body: JSON.stringify({ attemptId: resumed.attemptId }),
             });
             const resultData = await resultResponse.json();
 
@@ -363,10 +355,10 @@ export default function FreeTestAttempt() {
           }
 
           restored = {
-            ...saved,
+            ...(saved || {}),
             testId: loaded.id,
-            attemptId: saved.attemptId,
-            candidateName: saved.candidateName || "Student",
+            attemptId: resumed.attemptId,
+            candidateName: saved?.candidateName || "Student",
             startedAt,
             endAt,
             submittedAt,
@@ -1035,12 +1027,14 @@ export default function FreeTestAttempt() {
                       ))}
                     </div>
                   )}
-                  <button
-                    type="button"
-                    onClick={start}
-                    className="mt-6 rounded-xl border border-slate-300 bg-white px-5 py-2.5 font-bold text-slate-900 hover:bg-slate-100">
-                    Try again
-                  </button>
+                  {test.id === "preview" && (
+                    <button
+                      type="button"
+                      onClick={start}
+                      className="mt-6 rounded-xl border border-slate-300 bg-white px-5 py-2.5 font-bold text-slate-900 hover:bg-slate-100">
+                      Try again
+                    </button>
+                  )}
                 </div>
                 <h2 className="mt-10 text-2xl font-extrabold">
                   Answers and explanations
@@ -1196,6 +1190,22 @@ export default function FreeTestAttempt() {
                     mobilePalette.current.open = false;
                   }}
                 />
+                {test.id !== "preview" && (
+                  <div
+                    role="note"
+                    className="mt-5 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm leading-6 text-amber-950">
+                    <strong className="block text-base">
+                      One attempt only
+                    </strong>
+                    <p className="mt-1">
+                      Reading these instructions does not use your attempt.
+                      Pressing “I am ready to begin” starts your only attempt
+                      and its timer. Leaving or refreshing does not pause the
+                      timer; you can resume the same attempt, but you cannot
+                      start this test again after time over.
+                    </p>
+                  </div>
+                )}
               </div>
               <PaletteLegend />
             </details>

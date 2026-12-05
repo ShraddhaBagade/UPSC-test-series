@@ -7,6 +7,7 @@ import {
   useLocation,
 } from "react-router-dom";
 import { Clock, Instagram, Mail, MessageCircle } from "lucide-react";
+import TierPayment from "./pages/TierPayment";
 import LandingPage from "./pages/LandingPage";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
@@ -685,6 +686,14 @@ export default function App() {
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
           <Route path="/checkout" element={<Checkout />} />
+          <Route
+            path="/tests/payment/:tierId"
+            element={
+              <RequireExamLogin>
+                <TierPayment />
+              </RequireExamLogin>
+            }
+          />
 
           <Route path="/payment-result" element={<PaymentResult />} />
           <Route path="/my-purchases" element={<MyPurchases />} />

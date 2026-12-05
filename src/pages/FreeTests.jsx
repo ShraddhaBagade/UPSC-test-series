@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { ChevronLeft, Clock3, LockKeyhole, X } from "lucide-react";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
@@ -61,7 +61,7 @@ const LOCAL_GROUPS = {
   ],
 };
 
-const LOCAL_CATALOG = {
+export const LOCAL_CATALOG = {
   exams: Object.entries(LOCAL_GROUPS).flatMap(([category, items]) =>
     items.map(([id, name]) => ({ id, name, category })),
   ),
@@ -191,6 +191,7 @@ function TestTable({ title, description, rows, available, onPaidSelect }) {
 }
 
 export default function FreeTests() {
+  const navigate = useNavigate();
   const [catalog, setCatalog] = useState(
     import.meta.env.DEV ? LOCAL_CATALOG : { exams: [], tiers: [] },
   );
@@ -536,7 +537,11 @@ export default function FreeTests() {
                     description="Complete mock tests for this tier"
                     rows={fullTests}
                     available={available}
-                    onPaidSelect={setSelectedPaid}
+                    onPaidSelect={(test) =>
+                      navigate(`/tests/payment/${tierId}`, {
+                        state: { testTitle: test.title },
+                      })
+                    }
                   />
                 )}
 
@@ -575,7 +580,11 @@ export default function FreeTests() {
                       description="Focused practice for this subject"
                       rows={selectedSubjectTests}
                       available={available}
-                      onPaidSelect={setSelectedPaid}
+                      onPaidSelect={(test) =>
+                        navigate(`/tests/payment/${tierId}`, {
+                          state: { testTitle: test.title },
+                        })
+                      }
                     />
                   </>
                 )}

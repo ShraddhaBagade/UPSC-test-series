@@ -14,13 +14,16 @@ const FREE_IDS = new Set([
   "chsl-ga-free-1",
 ]);
 
+const ALREADY_STARTED =
+  "This test allows one attempt. Reload the page to resume your attempt or view your result.";
+
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "private, no-store");
 
   try {
     requireMethod(req, "POST");
-    const user = await requireUser(req);
 
+    const user = await requireUser(req);
     const testId = req.body?.testId;
 
     if (typeof testId !== "string" || !FREE_IDS.has(testId)) {
@@ -126,6 +129,22 @@ export default async function handler(req, res) {
       throw new HttpError(503, "This test is not ready for students yet.");
     }
 
+    // Checking first gives a clear message. The database's unique index
+    // remains the final protection against simultaneous start requests.
+    const { data: existingAttempt, error: existingError } = await supabase
+      .from("exambyte_test_attempts")
+      .select("id")
+      .eq("user_id", user.id)
+      .eq("test_id", testId)
+      .maybeSingle();
+
+    if (existingError) {
+      throw new HttpError(500, "Could not check your previous attempt.");
+    }
+    if (existingAttempt) {
+      throw new HttpError(409, ALREADY_STARTED);
+    }
+
     const startedAt = new Date();
     const expiresAt = new Date(
       startedAt.getTime() + test.duration_minutes * 60_000,
@@ -142,6 +161,9 @@ export default async function handler(req, res) {
       .select("id,started_at,expires_at")
       .single();
 
+    if (attemptError?.code === "23505") {
+      throw new HttpError(409, ALREADY_STARTED);
+    }
     if (attemptError || !attempt) {
       throw new HttpError(500, "Could not start this test.");
     }
