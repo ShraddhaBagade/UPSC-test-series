@@ -1,0 +1,58 @@
+import {
+  HttpError,
+  getSupabaseAdmin,
+  requireMethod,
+  requireUser,
+  sendJson,
+} from "../serverless/examByteServer.js";
+
+export default async function handler(req, res) {
+  res.setHeader("Cache-Control", "private, no-store");
+
+  try {
+    requireMethod(req, "GET");
+
+    const tierId = req.query?.tierId;
+    if (typeof tierId !== "string" || !/^[a-z0-9-]{1,80}$/.test(tierId)) {
+      throw new HttpError(400, "Invalid exam tier.");
+    }
+
+    const user = await requireUser(req);
+    const supabase = getSupabaseAdmin();
+
+    const { data: tier, error: tierError } = await supabase
+      .from("exambyte_exam_tiers")
+      .select("id")
+      .eq("id", tierId)
+      .maybeSingle();
+
+    if (tierError) throw new HttpError(500, "Could not check the exam tier.");
+    if (!tier) throw new HttpError(404, "Exam tier not found.");
+
+    const { data: order, error: orderError } = await supabase
+      .from("exambyte_tier_orders")
+      .select("id")
+      .eq("user_id", user.id)
+      .eq("tier_id", tierId)
+      .eq("status", "paid")
+      .limit(1)
+      .maybeSingle();
+
+    if (orderError) {
+      throw new HttpError(500, "Could not check your test access.");
+    }
+
+    return sendJson(res, 200, {
+      tierId,
+      hasAccess: Boolean(order),
+    });
+  } catch (error) {
+    console.error("Checking tier access failed:", error);
+    return sendJson(res, error instanceof HttpError ? error.status : 500, {
+      error:
+        error instanceof HttpError
+          ? error.message
+          : "Could not check your test access.",
+    });
+  }
+}

@@ -4,21 +4,26 @@ import { ArrowLeft, LockKeyhole, ShieldCheck } from "lucide-react";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
 import { useAuth } from "../lib/AuthContext";
+import { authFetch } from "../lib/authFetch";
 import { LOCAL_CATALOG } from "./FreeTests";
+
+const localPreview = import.meta.env.DEV;
 
 export default function TierPayment() {
   const { tierId } = useParams();
   const location = useLocation();
   const { user } = useAuth();
 
-  const [catalog, setCatalog] = useState(
-    import.meta.env.DEV ? LOCAL_CATALOG : null,
-  );
-  const [loading, setLoading] = useState(!import.meta.env.DEV);
+  const [catalog, setCatalog] = useState(localPreview ? LOCAL_CATALOG : null);
+  const [loading, setLoading] = useState(!localPreview);
   const [error, setError] = useState("");
 
+  const [checkingAccess, setCheckingAccess] = useState(!localPreview);
+  const [hasAccess, setHasAccess] = useState(null);
+  const [accessError, setAccessError] = useState("");
+
   useEffect(() => {
-    if (import.meta.env.DEV) return undefined;
+    if (localPreview) return undefined;
 
     const controller = new AbortController();
 
@@ -48,13 +53,74 @@ export default function TierPayment() {
       }
     }
 
-    loadCatalog();
+    void loadCatalog();
     return () => controller.abort();
   }, []);
+
+  useEffect(() => {
+    if (localPreview) return undefined;
+
+    if (!user?.id) {
+      setCheckingAccess(false);
+      setHasAccess(null);
+      setAccessError("Please sign in to check your test-series access.");
+      return undefined;
+    }
+
+    const controller = new AbortController();
+    setCheckingAccess(true);
+    setHasAccess(null);
+    setAccessError("");
+
+    async function checkAccess() {
+      try {
+        const response = await authFetch(
+          `/api/tier-access?tierId=${encodeURIComponent(tierId)}`,
+          { cache: "no-store", signal: controller.signal },
+        );
+        const data = await response.json();
+
+        if (
+          !response.ok ||
+          data.tierId !== tierId ||
+          typeof data.hasAccess !== "boolean"
+        ) {
+          throw new Error(data.error || "Could not verify tier access.");
+        }
+
+        if (!controller.signal.aborted) setHasAccess(data.hasAccess);
+      } catch (checkError) {
+        if (!controller.signal.aborted) {
+          setAccessError(checkError.message || "Could not verify tier access.");
+        }
+      } finally {
+        if (!controller.signal.aborted) setCheckingAccess(false);
+      }
+    }
+
+    void checkAccess();
+    return () => controller.abort();
+  }, [tierId, user?.id]);
 
   const tier = catalog?.tiers.find((item) => item.id === tierId);
   const exam = catalog?.exams.find((item) => item.id === tier?.exam_id);
   const selectedTest = location.state?.testTitle;
+
+  let accessMessage;
+  if (localPreview) {
+    accessMessage =
+      "Local preview: purchase status cannot be checked here. No payment is being collected.";
+  } else if (checkingAccess) {
+    accessMessage = "Checking your tier access...";
+  } else if (accessError) {
+    accessMessage = accessError;
+  } else if (hasAccess) {
+    accessMessage =
+      "A verified tier purchase is recorded for this account. Paid-test access will be enabled when those tests and their secure delivery are ready.";
+  } else {
+    accessMessage =
+      "No verified purchase is recorded for this tier. Checkout is not available yet.";
+  }
 
   return (
     <div className="flex min-h-screen flex-col bg-[#f8f9fd] text-slate-900 dark:bg-slate-950 dark:text-white">
@@ -69,7 +135,9 @@ export default function TierPayment() {
         </Link>
 
         {loading ? (
-          <p role="status" className="mt-10">Loading exam tier…</p>
+          <p role="status" className="mt-10">
+            Loading exam tier...
+          </p>
         ) : error || !tier || !exam ? (
           <div
             role="alert"
@@ -88,8 +156,8 @@ export default function TierPayment() {
               {exam.name} · {tier.name}
             </h1>
             <p className="mt-4 max-w-2xl text-slate-600 dark:text-slate-300">
-              Review access to this exam tier’s paid mock tests. The first free
-              tests do not require a purchase.
+              Review access to this exam tier's paid mock tests. Free tests
+              require an account, but not a purchase.
             </p>
 
             <div className="mt-9 grid gap-6 lg:grid-cols-[1fr_320px]">
@@ -103,7 +171,7 @@ export default function TierPayment() {
                       {tier.name} mock-test access
                     </h2>
                     <p className="mt-2 text-slate-600 dark:text-slate-300">
-                      One tier-level purchase is planned to unlock its paid
+                      One tier-level purchase is planned to cover its paid
                       full-length and subject-wise tests.
                     </p>
                   </div>
@@ -118,10 +186,9 @@ export default function TierPayment() {
                 <div className="mt-7 border-t border-slate-200 pt-6 dark:border-slate-700">
                   <h3 className="font-bold">Before payment opens</h3>
                   <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">
-                    We will display the final price and included tests here.
-                    Access will be granted only after the payment provider
-                    confirms the order to our server. PDF purchases will not
-                    unlock mock tests.
+                    We will show the final price and included tests here. Access
+                    will be recorded only after our server verifies payment. PDF
+                    purchases do not unlock mock tests.
                   </p>
                 </div>
               </section>
@@ -129,19 +196,24 @@ export default function TierPayment() {
               <aside className="h-fit rounded-3xl border border-amber-200 bg-amber-50 p-6 text-slate-950 shadow-sm">
                 <div className="flex items-center gap-2 text-sm font-extrabold text-amber-900">
                   <ShieldCheck size={19} />
-                  Account confirmed
+                  Signed-in account
                 </div>
                 <p className="mt-2 break-all text-sm text-slate-700">
-                  Signed in as {user?.email}
+                  {user?.email || "Checking account..."}
                 </p>
+
+                <div
+                  role="status"
+                  className="mt-6 rounded-xl border border-amber-200 bg-white/75 p-4 text-sm leading-6 text-slate-700">
+                  <strong className="block text-slate-950">Tier access</strong>
+                  {accessMessage}
+                </div>
 
                 <div className="mt-6 border-t border-amber-200 pt-6">
                   <p className="text-sm font-semibold text-slate-600">
                     Package price
                   </p>
-                  <p className="mt-1 text-xl font-extrabold">
-                    Not set yet
-                  </p>
+                  <p className="mt-1 text-xl font-extrabold">Not set yet</p>
                 </div>
 
                 <button
