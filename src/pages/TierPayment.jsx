@@ -116,7 +116,7 @@ export default function TierPayment() {
     accessMessage = accessError;
   } else if (hasAccess) {
     accessMessage =
-      "A verified tier purchase is recorded for this account. Paid-test access will be enabled when those tests and their secure delivery are ready.";
+      "A verified tier purchase is recorded. Published tests for this tier can be opened from the test catalog; unpublished tests remain unavailable.";
   } else {
     accessMessage =
       "No verified purchase is recorded for this tier. Checkout is not available yet.";
@@ -208,6 +208,11 @@ export default function TierPayment() {
                   <strong className="block text-slate-950">Tier access</strong>
                   {accessMessage}
                 </div>
+                {hasAccess && (
+                  <Link to="/tests" className="mt-4 inline-flex font-bold text-blue-700 hover:underline">
+                    Return to your tests
+                  </Link>
+                )}
 
                 <div className="mt-6 border-t border-amber-200 pt-6">
                   <p className="text-sm font-semibold text-slate-600">

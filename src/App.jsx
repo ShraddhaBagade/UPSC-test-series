@@ -21,6 +21,7 @@ import About from "./pages/About";
 import StudyMaterialDetail from "./pages/StudyMaterialDetail";
 import FreeTests from "./pages/FreeTests";
 import FreeTestAttempt from "./pages/FreeTestAttempt";
+import TestReport from "./pages/TestReport";
 
 function RequireExamLogin({ children }) {
   const { user, loading } = useAuth();
@@ -680,6 +681,14 @@ export default function App() {
             element={
               <RequireExamLogin>
                 <FreeTestAttempt />
+              </RequireExamLogin>
+            }
+          />
+          <Route
+            path="/test/:id/report"
+            element={
+              <RequireExamLogin>
+                <TestReport />
               </RequireExamLogin>
             }
           />

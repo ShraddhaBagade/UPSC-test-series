@@ -5,7 +5,7 @@ export function getAuthReturnTo(value) {
 
   // Only these internal, single-page paths are allowed.
   if (typeof value === "string") {
-    const match = /^\/(?:test|tests\/payment)\/[a-z0-9]+(?:-[a-z0-9]+)*$/.exec(value);
+    const match = /^\/(?:test\/[a-z0-9]+(?:-[a-z0-9]+)*(?:\/report)?|tests\/payment\/[a-z0-9]+(?:-[a-z0-9]+)*)$/.exec(value);
     if (match?.[0] === value) return value;
   }
 

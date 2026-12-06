@@ -215,6 +215,8 @@ export default function FreeTestAttempt() {
   const [examModal, setExamModal] = useState("");
   const [previewLoaded, setPreviewLoaded] = useState(false);
   const [previewError, setPreviewError] = useState("");
+  const [sectionLoadError, setSectionLoadError] = useState("");
+  const [sectionRetry, setSectionRetry] = useState(0);
   const autoTried = useRef(false);
   const savingRef = useRef(false);
   const mobilePalette = useRef(null);
@@ -249,6 +251,7 @@ export default function FreeTestAttempt() {
     setPreviewLoaded(false);
     setPreviewError("");
     autoTried.current = false;
+    setSectionLoadError("");
     if (id === "preview") {
       if (id === "preview" && !import.meta.env.DEV) {
         setLoadError("The local layout preview is not available here.");
@@ -374,6 +377,7 @@ export default function FreeTestAttempt() {
         setNow(Date.now());
         setTest(loaded);
         setProgress(restored);
+        if (restored?.result) setShowAnalysis(true);
       } catch (error) {
         if (active) {
           setTest(null);
@@ -473,13 +477,21 @@ export default function FreeTestAttempt() {
         body: JSON.stringify({ attemptId: progress.attemptId }),
       });
       const result = await response.json();
-      if (!response.ok) throw new Error(result.error || "Submission failed.");
+      if (!response.ok) {
+        const failure = new Error(result.error || "Submission failed.");
+        failure.status = response.status;
+        throw failure;
+      }
       setProgress((previous) => ({
         ...previous,
         result,
         submittedAt: Date.now(),
       }));
+      setShowAnalysis(true);
     } catch (error) {
+      // The browser clock can be slightly ahead of the database clock.
+      // Try again on the next timer tick after a not-yet-expired response.
+      if (error.status === 409) autoTried.current = false;
       setSubmitError(error.message || "Submission failed.");
     } finally {
       setSubmitting(false);
@@ -556,6 +568,52 @@ export default function FreeTestAttempt() {
     : 0;
   const activeSectionName =
     activeSection?.name ?? test?.questions[sectionStart]?.section ?? "";
+  const activeQuestionReady =
+    current >= sectionStart && current < sectionEnd &&
+    Boolean(test?.questions[current]?.prompt);
+
+  useEffect(() => {
+    if (
+      !test || test.id === "preview" || !progress?.attemptId ||
+      progress.submittedAt || Date.now() >= progress.endAt ||
+      !activeSection || test.questions[sectionStart]?.prompt
+    ) return undefined;
+
+    let active = true;
+    setSectionLoadError("");
+    (async () => {
+      try {
+        const response = await authFetch("/api/active-free-section", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ attemptId: progress.attemptId }),
+        });
+        const data = await response.json();
+        if (!response.ok || data.sectionIndex !== activeSectionIndex ||
+          !Array.isArray(data.questions) || data.questions.length !== sectionEnd - sectionStart ||
+          data.questions.some((question, offset) =>
+            question.questionNumber !== sectionStart + offset + 1 ||
+            question.id !== test.questions[sectionStart + offset]?.id ||
+            question.section !== activeSection.name ||
+            !question.prompt || question.options?.length !== 4
+          )) {
+          throw new Error(data.error || "Could not load this section yet.");
+        }
+        if (active) setTest((previous) => ({
+          ...previous,
+          questions: previous.questions.map((question, index) =>
+            index >= sectionStart && index < sectionEnd
+              ? data.questions[index - sectionStart]
+              : question,
+          ),
+        }));
+      } catch (error) {
+        if (active) setSectionLoadError(error.message || "Could not load this section.");
+      }
+    })();
+    return () => { active = false; };
+  }, [test, progress?.attemptId, progress?.submittedAt, progress?.endAt,
+    activeSectionIndex, activeSection?.name, sectionStart, sectionEnd, sectionRetry]);
   const answeredCount = test
     ? test.questions.filter((q) => Number.isInteger(progress?.answers[q.id]))
         .length
@@ -566,6 +624,16 @@ export default function FreeTestAttempt() {
         .filter((q) => Number.isInteger(progress?.answers[q.id])).length
     : 0;
   const result = progress?.result;
+  const reviewQuestions =
+    result?.review?.length === test?.questions.length &&
+    result.review.every(
+      (item) =>
+        typeof item.prompt === "string" &&
+        Array.isArray(item.options) &&
+        item.options.length === 4,
+    )
+      ? result.review
+      : (test?.questions ?? []);
   const attemptTestId = progress?.testId;
   const submittedAt = progress?.submittedAt;
   const takingTest = Boolean(test && progress && !finished);
@@ -858,9 +926,11 @@ export default function FreeTestAttempt() {
                     minutes.
                   </li>
                   <li>
-                    ExamByte practice rule: 15 minutes per section; finished
-                    sections lock automatically. This is not claimed as an
-                    official SSC rule.
+                    ExamByte practice rule: {test.sections?.map((rule) =>
+                      `${rule.name} ${rule.timeLimitMinutes} min`,
+                    ).join(" · ") || "15 minutes per section"}.
+                    Finished sections lock automatically; this is a platform
+                    practice rule, not an official exam timing claim.
                   </li>
                   <li>
                     +{test.marksPerCorrect} correct · −{test.deductionPerWrong}{" "}
@@ -873,6 +943,13 @@ export default function FreeTestAttempt() {
                     The timer continues after refresh; the test submits
                     automatically at time over.
                   </li>
+                  {test.id !== "preview" && (
+                    <li className="font-bold text-amber-800">
+                      You get one attempt at this test. The timer starts when
+                      you press Begin and cannot be paused or restarted.
+                      You may return to this page to resume before time is over.
+                    </li>
+                  )}
                 </ul>
                 <div className="mt-5 border border-[#ddd]">
                   <PaletteLegend />
@@ -905,8 +982,8 @@ export default function FreeTestAttempt() {
                     onChange={(event) => setDeclared(event.target.checked)}
                     className="mt-1"
                   />
-                  I have read and understood the instructions and sectional
-                  locks.
+                  I understand the sectional locks and that starting this test
+                  uses my one attempt.
                 </label>
                 {submitError && (
                   <p role="alert" className="mt-4 text-sm text-red-700">
@@ -1012,6 +1089,20 @@ export default function FreeTestAttempt() {
                     {result?.correct} correct · {result?.incorrect} wrong ·{" "}
                     {result?.unanswered} unanswered
                   </p>
+                  <div className="mt-5 grid gap-3 sm:grid-cols-3">
+                    <div className="rounded-xl bg-white/80 p-4 dark:bg-slate-800">
+                      <strong className="block text-2xl">{result?.accuracy}%</strong>
+                      <span className="text-sm">Accuracy of attempted questions</span>
+                    </div>
+                    <div className="rounded-xl bg-white/80 p-4 dark:bg-slate-800">
+                      <strong className="block text-2xl">{result?.attempted}</strong>
+                      <span className="text-sm">Attempted</span>
+                    </div>
+                    <div className="rounded-xl bg-white/80 p-4 dark:bg-slate-800">
+                      <strong className="block text-2xl">{result?.unanswered}</strong>
+                      <span className="text-sm">Unanswered</span>
+                    </div>
+                  </div>
                   {result?.sections?.length > 0 && (
                     <div className="mt-5 grid gap-3 sm:grid-cols-2">
                       {result.sections.map((section) => (
@@ -1021,12 +1112,18 @@ export default function FreeTestAttempt() {
                           <strong>{section.section}</strong>
                           <p>
                             {section.score} / {section.maximumScore} marks ·{" "}
-                            {section.correct} correct
+                            {section.correct} correct · {section.incorrect} wrong ·{" "}
+                            {section.unanswered} unanswered · {section.accuracy}% accuracy
                           </p>
                         </div>
                       ))}
                     </div>
                   )}
+                  <Link
+                    to={`/test/${encodeURIComponent(test.id)}/report`}
+                    className="mt-5 inline-flex rounded-xl bg-slate-900 px-5 py-3 font-bold text-white hover:bg-slate-700">
+                    Open printable paper and answer key
+                  </Link>
                   {test.id === "preview" && (
                     <button
                       type="button"
@@ -1040,11 +1137,13 @@ export default function FreeTestAttempt() {
                   Answers and explanations
                 </h2>
                 <div className="mt-5 space-y-4">
-                  {test.questions.map((q, index) => {
+                  {reviewQuestions.map((q, index) => {
                     const review = result?.review?.find(
                       (item) => item.id === q.id,
                     );
-                    const choice = progress.answers[q.id];
+                    const choice = review
+                      ? review.selectedIndex
+                      : progress.answers[q.id];
                     const { passage, question } = splitQuestionPrompt(
                       q.prompt,
                       q.section,
@@ -1052,7 +1151,7 @@ export default function FreeTestAttempt() {
                     const showPassage =
                       passage &&
                       (index === 0 ||
-                        test.questions[index - 1]?.prompt.split("\n\n")[0] !==
+                        reviewQuestions[index - 1]?.prompt?.split("\n\n")[0] !==
                           passage);
                     return (
                       <article
@@ -1107,7 +1206,7 @@ export default function FreeTestAttempt() {
             )}
             <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 bg-[#2e6da4] px-3 py-2 text-white sm:px-5">
               <h1 className="text-base font-bold sm:text-lg">
-                ExamByte · SSC CHSL Tier-I
+                ExamByte · {test.title}
               </h1>
               <div className="flex gap-2 text-xs sm:text-sm">
                 <button
@@ -1224,9 +1323,20 @@ export default function FreeTestAttempt() {
                     </span>
                   </div>
                   <div className="mt-3">
+                    {!activeQuestionReady && (
+                      <p role="status" className="rounded-lg bg-amber-50 p-4 text-sm">
+                        {sectionLoadError || "Loading this section's questions..."}
+                        {sectionLoadError && (
+                          <button type="button" className="ml-2 font-bold underline"
+                            onClick={() => setSectionRetry((value) => value + 1)}>
+                            Retry
+                          </button>
+                        )}
+                      </p>
+                    )}
                     {(() => {
                       const { passage, question } = splitQuestionPrompt(
-                        test.questions[current].prompt,
+                        test.questions[current].prompt || "",
                         test.questions[current].section,
                       );
                       return (
@@ -1247,6 +1357,7 @@ export default function FreeTestAttempt() {
                   <fieldset
                     disabled={
                       sectionRemaining === 0 ||
+                      !activeQuestionReady ||
                       submitting ||
                       saving ||
                       current < sectionStart ||
@@ -1285,14 +1396,14 @@ export default function FreeTestAttempt() {
                   </button>
                   <button
                     type="button"
-                    disabled={saving || remaining === 0}
+                    disabled={saving || remaining === 0 || !activeQuestionReady}
                     onClick={() => void markForReview()}
                     className="border border-[#6f42c1] bg-white px-2 py-2 text-[#6f42c1] disabled:opacity-40">
                     Mark for Review &amp; Next
                   </button>
                   <button
                     type="button"
-                    disabled={saving || remaining === 0}
+                    disabled={saving || remaining === 0 || !activeQuestionReady}
                     onClick={() => void clearResponse()}
                     className="border border-[#bbb] bg-white px-2 py-2 disabled:opacity-40">
                     Clear Response
@@ -1404,8 +1515,9 @@ export default function FreeTestAttempt() {
                     ) : (
                       <ul className="list-disc space-y-2 pl-5">
                         <li>
-                          ExamByte practice: 15 minutes per section, then it
-                          locks.
+                          ExamByte practice: {sectionRules.map((rule) =>
+                            `${rule.name} ${rule.timeLimitMinutes} min`,
+                          ).join(" · ")}. A section locks when its time ends.
                         </li>
                         <li>
                           +{test.marksPerCorrect} correct; −

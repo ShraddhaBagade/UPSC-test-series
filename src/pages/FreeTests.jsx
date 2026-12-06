@@ -3,6 +3,8 @@ import { Link, useNavigate } from "react-router-dom";
 import { ChevronLeft, Clock3, LockKeyhole, X } from "lucide-react";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
+import { useAuth } from "../lib/AuthContext";
+import { authFetch } from "../lib/authFetch";
 
 // Development-only layout data. The deployed catalog reads Supabase.
 const LOCAL_GROUPS = {
@@ -117,7 +119,7 @@ const LOCAL_CHSL_TESTS = [
   ),
 ];
 
-function TestTable({ title, description, rows, available, onPaidSelect }) {
+function TestTable({ title, description, rows, available, hasPaidAccess, accessPending, onPaidSelect }) {
   return (
     <section className="mt-9 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900">
       <div className="bg-gradient-to-r from-slate-950 to-slate-800 px-6 py-6 text-white sm:px-8">
@@ -128,7 +130,9 @@ function TestTable({ title, description, rows, available, onPaidSelect }) {
       <div className="divide-y divide-slate-100 dark:divide-slate-800">
         {rows.map((test) => {
           const free = test.access_type === "free";
-          const playable = free && available.has(test.id);
+          const playable = free
+            ? available.has(test.id)
+            : Boolean(test.is_published && hasPaidAccess);
           const localPreview =
             import.meta.env.DEV && test.id === "chsl-full-free-1";
 
@@ -147,7 +151,7 @@ function TestTable({ title, description, rows, available, onPaidSelect }) {
                         ? "bg-emerald-100 text-emerald-800"
                         : "bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-200"
                     }`}>
-                    {free ? "FREE" : "PAID · PLANNED"}
+                    {free ? "FREE" : test.is_published ? "PAID" : "PAID · PLANNED"}
                   </span>
                 </div>
 
@@ -167,12 +171,14 @@ function TestTable({ title, description, rows, available, onPaidSelect }) {
                 <Link
                   to={localPreview ? "/test/preview" : `/test/${test.id}`}
                   className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-amber-400 px-5 font-bold text-slate-950 hover:bg-amber-300">
-                  {localPreview ? "Preview layout" : "Start free test"}
+                  {localPreview ? "Preview layout" : free ? "Start free test" : "Open paid test"}
                 </Link>
-              ) : free ? (
+              ) : free || (hasPaidAccess && !test.is_published) ? (
                 <span className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-amber-50 px-5 text-sm font-bold text-amber-800 dark:bg-slate-800 dark:text-amber-300">
                   Questions being prepared
                 </span>
+              ) : accessPending ? (
+                <span className="text-sm text-slate-500">Checking access...</span>
               ) : (
                 <button
                   type="button"
@@ -192,6 +198,8 @@ function TestTable({ title, description, rows, available, onPaidSelect }) {
 
 export default function FreeTests() {
   const navigate = useNavigate();
+  const { user, loading: authLoading } = useAuth();
+  const userId = user?.id;
   const [catalog, setCatalog] = useState(
     import.meta.env.DEV ? LOCAL_CATALOG : { exams: [], tiers: [] },
   );
@@ -205,6 +213,38 @@ export default function FreeTests() {
   const [availabilityError, setAvailabilityError] = useState("");
   const [subject, setSubject] = useState("English");
   const [selectedPaid, setSelectedPaid] = useState(null);
+  const [tierAccess, setTierAccess] = useState({ tierId: "", hasAccess: false });
+  const [accessPending, setAccessPending] = useState(false);
+  const [accessError, setAccessError] = useState("");
+
+  useEffect(() => {
+    if (!tierId || !userId || import.meta.env.DEV) return undefined;
+    const controller = new AbortController();
+    setTierAccess({ tierId: "", hasAccess: false });
+    setAccessPending(true);
+    setAccessError("");
+    async function checkAccess() {
+      try {
+        const response = await authFetch(
+          `/api/tier-access?tierId=${encodeURIComponent(tierId)}`,
+          { cache: "no-store", signal: controller.signal },
+        );
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Could not check tier access.");
+        if (!controller.signal.aborted) {
+          setTierAccess({ tierId, hasAccess: data.hasAccess === true });
+        }
+      } catch (error) {
+        if (!controller.signal.aborted) {
+          setAccessError(error.message || "Could not check tier access.");
+        }
+      } finally {
+        if (!controller.signal.aborted) setAccessPending(false);
+      }
+    }
+    checkAccess();
+    return () => controller.abort();
+  }, [tierId, userId]);
 
   useEffect(() => {
     if (import.meta.env.DEV) return undefined;
@@ -282,7 +322,7 @@ export default function FreeTests() {
   }, [tierId]);
 
   useEffect(() => {
-    if (import.meta.env.DEV || tierId !== "ssc-chsl-tier-1") {
+    if (import.meta.env.DEV || !tierId) {
       return undefined;
     }
 
@@ -291,7 +331,7 @@ export default function FreeTests() {
 
     async function loadFreeTests() {
       try {
-        const response = await fetch("/api/free-tests", {
+        const response = await fetch(`/api/free-tests?tierId=${encodeURIComponent(tierId)}`, {
           cache: "no-store",
           signal: controller.signal,
         });
@@ -333,6 +373,7 @@ export default function FreeTests() {
 
   // Ignore results from a previously selected tier while the new one loads.
   const tests = tierData.tierId === tierId ? tierData.tests : [];
+  const hasPaidAccess = tierAccess.tierId === tierId && tierAccess.hasAccess && Boolean(userId);
   const fullTests = tests.filter((test) => test.test_type === "full");
   const subjectTests = tests.filter((test) => test.test_type === "subject");
 
@@ -531,12 +572,20 @@ export default function FreeTests() {
                   </p>
                 )}
 
+                {accessError && (
+                  <p role="status" className="mt-6 rounded-xl bg-amber-50 p-4 text-amber-900">
+                    {accessError} Paid test access could not be confirmed.
+                  </p>
+                )}
+
                 {fullTests.length > 0 && (
                   <TestTable
                     title="Full-length tests"
                     description="Complete mock tests for this tier"
                     rows={fullTests}
                     available={available}
+                    hasPaidAccess={hasPaidAccess}
+                    accessPending={authLoading || accessPending || Boolean(accessError)}
                     onPaidSelect={(test) =>
                       navigate(`/tests/payment/${tierId}`, {
                         state: { testTitle: test.title },
@@ -580,6 +629,8 @@ export default function FreeTests() {
                       description="Focused practice for this subject"
                       rows={selectedSubjectTests}
                       available={available}
+                      hasPaidAccess={hasPaidAccess}
+                      accessPending={authLoading || accessPending || Boolean(accessError)}
                       onPaidSelect={(test) =>
                         navigate(`/tests/payment/${tierId}`, {
                           state: { testTitle: test.title },
