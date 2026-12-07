@@ -331,7 +331,7 @@ export default function FreeTests() {
 
     async function loadFreeTests() {
       try {
-        const response = await fetch(`/api/free-tests?tierId=${encodeURIComponent(tierId)}`, {
+        const response = await fetch(`/api/test?action=free-tests&tierId=${encodeURIComponent(tierId)}`, {
           cache: "no-store",
           signal: controller.signal,
         });

@@ -290,7 +290,7 @@ export default function FreeTestAttempt() {
     (async () => {
       try {
         const response = await authFetch(
-          `/api/free-test?id=${encodeURIComponent(id)}`,
+          `/api/test?action=free-test&id=${encodeURIComponent(id)}`,
           { cache: "no-store" },
         );
         const data = await response.json();
@@ -304,7 +304,7 @@ export default function FreeTestAttempt() {
         let restored = null;
 
         // Ask the server even when this browser has no saved attempt ID.
-        const resumeResponse = await authFetch("/api/resume-free-test", {
+        const resumeResponse = await authFetch("/api/test?action=resume-free-test", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ testId: loaded.id }),
@@ -341,7 +341,7 @@ export default function FreeTestAttempt() {
           let result = null;
 
           if (submittedAt) {
-            const resultResponse = await authFetch("/api/submit-free-test", {
+            const resultResponse = await authFetch("/api/test?action=submit-free-test", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({ attemptId: resumed.attemptId }),
@@ -418,7 +418,7 @@ export default function FreeTestAttempt() {
       let endAt =
         startedAt + (previewFast ? 60_000 : test.durationMinutes * 60_000);
       if (test.id !== "preview") {
-        const response = await authFetch("/api/start-free-test", {
+        const response = await authFetch("/api/test?action=start-free-test", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ testId: test.id }),
@@ -471,7 +471,7 @@ export default function FreeTestAttempt() {
     setSubmitError("");
     setSubmitting(true);
     try {
-      const response = await authFetch("/api/submit-free-test", {
+      const response = await authFetch("/api/test?action=submit-free-test", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ attemptId: progress.attemptId }),
@@ -521,7 +521,7 @@ export default function FreeTestAttempt() {
     : 0;
   const isFullMock = test?.type === "full" || test?.id === "preview";
 
-  // Real tests receive these rules from /api/free-test.
+  // Real tests receive these rules from /api/test?action=free-test.
   // The local preview keeps its own sample timing.
   const sectionRules = Array.isArray(test?.sections)
     ? test.sections
@@ -589,7 +589,7 @@ export default function FreeTestAttempt() {
     setSectionLoadError("");
     (async () => {
       try {
-        const response = await authFetch("/api/active-free-section", {
+        const response = await authFetch("/api/test?action=active-free-section", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ attemptId: progress.attemptId }),
@@ -682,7 +682,7 @@ export default function FreeTestAttempt() {
     setSaving(true);
     setSubmitError("");
     try {
-      const response = await authFetch("/api/save-free-response", {
+      const response = await authFetch("/api/test?action=save-free-response", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

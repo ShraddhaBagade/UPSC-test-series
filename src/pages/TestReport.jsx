@@ -14,7 +14,7 @@ export default function TestReport() {
     let active = true;
     (async () => {
       try {
-        const resume = await authFetch("/api/resume-free-test", {
+        const resume = await authFetch("/api/test?action=resume-free-test", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ testId: id }),
@@ -23,7 +23,7 @@ export default function TestReport() {
         if (!resume.ok || attempt.testId !== id) {
           throw new Error(attempt.error || "No attempt was found for this test.");
         }
-        const response = await authFetch("/api/submit-free-test", {
+        const response = await authFetch("/api/test?action=submit-free-test", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ attemptId: attempt.attemptId }),
