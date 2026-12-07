@@ -1,84 +1,27 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ChevronLeft, Clock3, LockKeyhole, X } from "lucide-react";
+import {
+  ArrowRight,
+  ChevronLeft,
+  Clock3,
+  LockKeyhole,
+  Search,
+  X,
+} from "lucide-react";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
 import { useAuth } from "../lib/AuthContext";
 import { authFetch } from "../lib/authFetch";
 
-// Development-only layout data. The deployed catalog reads Supabase.
-const LOCAL_GROUPS = {
-  SSC: [
-    ["ssc-cgl", "SSC CGL"],
-    ["ssc-chsl", "SSC CHSL"],
-    ["ssc-mts", "SSC MTS & Havaldar"],
-    ["ssc-gd", "SSC GD Constable"],
-    ["ssc-cpo", "SSC CPO / SI"],
-    ["ssc-stenographer", "SSC Stenographer C & D"],
-    ["ssc-je", "SSC Junior Engineer"],
-    ["ssc-selection-post", "SSC Selection Post"],
-    ["ssc-jht", "SSC Combined Hindi Translators"],
-  ],
-  "Railways & RPF": [
-    ["rrb-ntpc-graduate", "RRB NTPC Graduate"],
-    ["rrb-ntpc-undergraduate", "RRB NTPC Undergraduate"],
-    ["rrb-group-d", "RRB Group D / Level 1"],
-    ["rrb-alp", "RRB Assistant Loco Pilot"],
-    ["rrb-technician", "RRB Technician"],
-    ["rrb-je", "RRB Junior Engineer"],
-    ["rrb-paramedical", "RRB Paramedical"],
-    ["rrb-ministerial", "RRB Ministerial & Isolated"],
-    ["rrb-section-controller", "RRB Section Controller"],
-    ["rpf-constable", "RPF Constable"],
-    ["rpf-si", "RPF Sub-Inspector"],
-  ],
-  Banking: [
-    ["ibps-po", "IBPS PO"],
-    ["ibps-csa", "IBPS Customer Service Associate"],
-    ["ibps-so", "IBPS Specialist Officer"],
-    ["ibps-rrb-office-assistant", "IBPS RRB Office Assistant"],
-    ["ibps-rrb-officer-1", "IBPS RRB Officer Scale I"],
-    ["ibps-rrb-officer-2", "IBPS RRB Officer Scale II"],
-    ["ibps-rrb-officer-3", "IBPS RRB Officer Scale III"],
-    ["sbi-po", "SBI PO"],
-    ["sbi-junior-associate", "SBI Junior Associate"],
-    ["rbi-assistant", "RBI Assistant"],
-    ["rbi-grade-b", "RBI Grade B"],
-  ],
-  "Insurance & finance": [
-    ["lic-aao", "LIC AAO"],
-    ["lic-assistant", "LIC Assistant"],
-    ["nabard-grade-a", "NABARD Grade A"],
-    ["sebi-grade-a", "SEBI Grade A"],
-  ],
-  "Teaching recruitment": [
-    ["kvs-prt", "KVS PRT"],
-    ["kvs-tgt", "KVS TGT"],
-    ["kvs-pgt", "KVS PGT"],
-    ["nvs-recruitment", "NVS Recruitment"],
-  ],
-  "Defence & technical": [
-    ["drdo-ceptam-sta-b", "DRDO CEPTAM STA-B"],
-    ["drdo-ceptam-technician-a", "DRDO CEPTAM Technician-A"],
-  ],
-};
-
+// Local layout data mirrors the single listed Preview exam.
 export const LOCAL_CATALOG = {
-  exams: Object.entries(LOCAL_GROUPS).flatMap(([category, items]) =>
-    items.map(([id, name]) => ({ id, name, category })),
-  ),
+  exams: [{ id: "ssc-chsl", name: "SSC CHSL", category: "SSC" }],
   tiers: [
     {
       id: "ssc-chsl-tier-1",
       exam_id: "ssc-chsl",
       name: "Tier I",
       display_order: 1,
-    },
-    {
-      id: "ssc-chsl-tier-2",
-      exam_id: "ssc-chsl",
-      name: "Tier II",
-      display_order: 2,
     },
   ],
 };
@@ -119,9 +62,17 @@ const LOCAL_CHSL_TESTS = [
   ),
 ];
 
-function TestTable({ title, description, rows, available, hasPaidAccess, accessPending, onPaidSelect }) {
+function TestTable({
+  title,
+  description,
+  rows,
+  available,
+  hasPaidAccess,
+  accessPending,
+  onPaidSelect,
+}) {
   return (
-    <section className="mt-9 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900">
+    <section className="mt-4 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900">
       <div className="bg-gradient-to-r from-slate-950 to-slate-800 px-6 py-6 text-white sm:px-8">
         <h2 className="text-2xl font-extrabold">{title}</h2>
         <p className="mt-1 text-sm text-slate-200">{description}</p>
@@ -151,7 +102,11 @@ function TestTable({ title, description, rows, available, hasPaidAccess, accessP
                         ? "bg-emerald-100 text-emerald-800"
                         : "bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-200"
                     }`}>
-                    {free ? "FREE" : test.is_published ? "PAID" : "PAID · PLANNED"}
+                    {free
+                      ? "FREE"
+                      : test.is_published
+                        ? "PAID"
+                        : "PAID · PLANNED"}
                   </span>
                 </div>
 
@@ -171,14 +126,20 @@ function TestTable({ title, description, rows, available, hasPaidAccess, accessP
                 <Link
                   to={localPreview ? "/test/preview" : `/test/${test.id}`}
                   className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-amber-400 px-5 font-bold text-slate-950 hover:bg-amber-300">
-                  {localPreview ? "Preview layout" : free ? "Start free test" : "Open paid test"}
+                  {localPreview
+                    ? "Preview layout"
+                    : free
+                      ? "Start free test"
+                      : "Open paid test"}
                 </Link>
-              ) : free || (hasPaidAccess && !test.is_published) ? (
+              ) : !test.is_published || free ? (
                 <span className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-amber-50 px-5 text-sm font-bold text-amber-800 dark:bg-slate-800 dark:text-amber-300">
                   Questions being prepared
                 </span>
               ) : accessPending ? (
-                <span className="text-sm text-slate-500">Checking access...</span>
+                <span className="text-sm text-slate-500">
+                  Checking access...
+                </span>
               ) : (
                 <button
                   type="button"
@@ -200,10 +161,15 @@ export default function FreeTests() {
   const navigate = useNavigate();
   const { user, loading: authLoading } = useAuth();
   const userId = user?.id;
+
   const [catalog, setCatalog] = useState(
     import.meta.env.DEV ? LOCAL_CATALOG : { exams: [], tiers: [] },
   );
   const [catalogError, setCatalogError] = useState("");
+  const [catalogLoading, setCatalogLoading] = useState(!import.meta.env.DEV);
+  const [chslSummary, setChslSummary] = useState(null);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [activeCategory, setActiveCategory] = useState("All");
   const [examId, setExamId] = useState("");
   const [tierId, setTierId] = useState("");
   const [tierData, setTierData] = useState({ tierId: "", tests: [] });
@@ -211,18 +177,23 @@ export default function FreeTests() {
   const [tierError, setTierError] = useState("");
   const [available, setAvailable] = useState(new Set());
   const [availabilityError, setAvailabilityError] = useState("");
-  const [subject, setSubject] = useState("English");
+  const [testTab, setTestTab] = useState("full");
   const [selectedPaid, setSelectedPaid] = useState(null);
-  const [tierAccess, setTierAccess] = useState({ tierId: "", hasAccess: false });
+  const [tierAccess, setTierAccess] = useState({
+    tierId: "",
+    hasAccess: false,
+  });
   const [accessPending, setAccessPending] = useState(false);
   const [accessError, setAccessError] = useState("");
 
   useEffect(() => {
     if (!tierId || !userId || import.meta.env.DEV) return undefined;
+
     const controller = new AbortController();
     setTierAccess({ tierId: "", hasAccess: false });
     setAccessPending(true);
     setAccessError("");
+
     async function checkAccess() {
       try {
         const response = await authFetch(
@@ -230,7 +201,11 @@ export default function FreeTests() {
           { cache: "no-store", signal: controller.signal },
         );
         const data = await response.json();
-        if (!response.ok) throw new Error(data.error || "Could not check tier access.");
+
+        if (!response.ok) {
+          throw new Error(data.error || "Could not check tier access.");
+        }
+
         if (!controller.signal.aborted) {
           setTierAccess({ tierId, hasAccess: data.hasAccess === true });
         }
@@ -242,6 +217,7 @@ export default function FreeTests() {
         if (!controller.signal.aborted) setAccessPending(false);
       }
     }
+
     checkAccess();
     return () => controller.abort();
   }, [tierId, userId]);
@@ -272,12 +248,86 @@ export default function FreeTests() {
         if (!controller.signal.aborted) {
           setCatalogError(error.message || "Could not load the exam catalog.");
         }
+      } finally {
+        if (!controller.signal.aborted) setCatalogLoading(false);
       }
     }
 
     loadCatalog();
     return () => controller.abort();
   }, []);
+
+  useEffect(() => {
+    const chslTier = catalog.tiers.find(
+      (tier) => tier.id === "ssc-chsl-tier-1" && tier.exam_id === "ssc-chsl",
+    );
+    if (!chslTier) return undefined;
+
+    if (import.meta.env.DEV) {
+      setChslSummary({
+        tierId: chslTier.id,
+        total: LOCAL_CHSL_TESTS.length,
+        full: LOCAL_CHSL_TESTS.filter((test) => test.test_type === "full")
+          .length,
+        subject: LOCAL_CHSL_TESTS.filter((test) => test.test_type === "subject")
+          .length,
+        freeReady: null,
+      });
+      return undefined;
+    }
+
+    const controller = new AbortController();
+
+    async function loadSummary() {
+      try {
+        const tierIdParam = encodeURIComponent(chslTier.id);
+        const [tierResponse, freeResponse] = await Promise.all([
+          fetch(`/api/tier-tests?tierId=${tierIdParam}`, {
+            cache: "no-store",
+            signal: controller.signal,
+          }),
+          fetch(`/api/test?action=free-tests&tierId=${tierIdParam}`, {
+            cache: "no-store",
+            signal: controller.signal,
+          }),
+        ]);
+
+        if (!tierResponse.ok || !freeResponse.ok) return;
+
+        const [tierResult, freeResult] = await Promise.all([
+          tierResponse.json(),
+          freeResponse.json(),
+        ]);
+
+        if (
+          !Array.isArray(tierResult.tests) ||
+          !Array.isArray(freeResult.tests)
+        ) {
+          return;
+        }
+
+        if (!controller.signal.aborted) {
+          setChslSummary({
+            tierId: chslTier.id,
+            total: tierResult.tests.length,
+            full: tierResult.tests.filter((test) => test.test_type === "full")
+              .length,
+            subject: tierResult.tests.filter(
+              (test) => test.test_type === "subject",
+            ).length,
+            freeReady: freeResult.tests.length,
+          });
+        }
+      } catch (error) {
+        if (!controller.signal.aborted) {
+          console.error("Could not load SSC CHSL card details:", error);
+        }
+      }
+    }
+
+    loadSummary();
+    return () => controller.abort();
+  }, [catalog.tiers]);
 
   useEffect(() => {
     if (!tierId) return undefined;
@@ -322,19 +372,17 @@ export default function FreeTests() {
   }, [tierId]);
 
   useEffect(() => {
-    if (import.meta.env.DEV || !tierId) {
-      return undefined;
-    }
+    if (import.meta.env.DEV || !tierId) return undefined;
 
     const controller = new AbortController();
     setAvailabilityError("");
 
     async function loadFreeTests() {
       try {
-        const response = await fetch(`/api/test?action=free-tests&tierId=${encodeURIComponent(tierId)}`, {
-          cache: "no-store",
-          signal: controller.signal,
-        });
+        const response = await fetch(
+          `/api/test?action=free-tests&tierId=${encodeURIComponent(tierId)}`,
+          { cache: "no-store", signal: controller.signal },
+        );
         const data = await response.json();
 
         if (!response.ok || !Array.isArray(data.tests)) {
@@ -369,11 +417,31 @@ export default function FreeTests() {
   const examTiers = catalog.tiers
     .filter((tier) => tier.exam_id === examId)
     .sort((a, b) => a.display_order - b.display_order);
-  const categories = [...new Set(catalog.exams.map((exam) => exam.category))];
+
+  const categories = [
+    ...new Set(catalog.exams.map((exam) => exam.category)),
+  ].filter(Boolean);
+
+  const filteredExams = catalog.exams.filter((exam) => {
+    const matchesCategory =
+      activeCategory === "All" || exam.category === activeCategory;
+    const query = searchTerm.trim().toLowerCase();
+    const matchesSearch =
+      !query ||
+      String(exam.name || "")
+        .toLowerCase()
+        .includes(query) ||
+      String(exam.category || "")
+        .toLowerCase()
+        .includes(query);
+
+    return matchesCategory && matchesSearch;
+  });
 
   // Ignore results from a previously selected tier while the new one loads.
   const tests = tierData.tierId === tierId ? tierData.tests : [];
-  const hasPaidAccess = tierAccess.tierId === tierId && tierAccess.hasAccess && Boolean(userId);
+  const hasPaidAccess =
+    tierAccess.tierId === tierId && tierAccess.hasAccess && Boolean(userId);
   const fullTests = tests.filter((test) => test.test_type === "full");
   const subjectTests = tests.filter((test) => test.test_type === "subject");
 
@@ -387,19 +455,31 @@ export default function FreeTests() {
       return a.localeCompare(b);
     });
 
-  const activeSubject = subjectNames.includes(subject)
-    ? subject
-    : subjectNames[0];
-  const selectedSubjectTests = subjectTests.filter(
-    (test) => test.subject === activeSubject,
-  );
-  const freeCount = tests.filter((test) => test.access_type === "free").length;
+  const activeTestTab =
+    testTab === "full" || subjectNames.includes(testTab) ? testTab : "full";
+
+  const testTabs = [
+    { id: "full", label: "Full-length", count: fullTests.length },
+    ...subjectNames.map((name) => ({
+      id: name,
+      label: name,
+      count: subjectTests.filter((test) => test.subject === name).length,
+    })),
+  ];
+
+  const selectedTestRows =
+    activeTestTab === "full"
+      ? fullTests
+      : subjectTests.filter((test) => test.subject === activeTestTab);
 
   return (
     <div className="flex min-h-screen flex-col bg-[#f8f9fd] text-slate-900 dark:bg-slate-950 dark:text-white">
       <Header />
 
-      <main className="mx-auto w-full max-w-6xl flex-1 px-5 py-12 sm:px-6">
+      <main
+        className={`mx-auto w-full flex-1 px-5 py-12 sm:px-6 ${
+          selectedTier ? "max-w-5xl" : "max-w-6xl"
+        }`}>
         <p className="font-extrabold uppercase tracking-[.18em] text-amber-600">
           ExamByte Test Series
         </p>
@@ -408,12 +488,16 @@ export default function FreeTests() {
           <button
             type="button"
             onClick={() => {
-              if (tierId) setTierId("");
-              else setExamId("");
+              if (tierId && examTiers.length > 1) {
+                setTierId("");
+              } else {
+                setTierId("");
+                setExamId("");
+              }
             }}
             className="mt-5 inline-flex items-center gap-1 text-sm font-bold text-blue-700 hover:underline dark:text-blue-300">
             <ChevronLeft size={17} />
-            {tierId ? "Back to tiers" : "Back to exams"}
+            {tierId && examTiers.length > 1 ? "Back to tiers" : "Back to exams"}
           </button>
         )}
 
@@ -430,14 +514,13 @@ export default function FreeTests() {
             ? "Choose a full-length or subject-wise practice test."
             : selectedExam
               ? "Select a tier to see its mock tests."
-              : "Find your exam first. Test series will appear as we prepare and verify them."}
+              : "Explore SSC CHSL practice tests. We show which mocks are ready before you begin."}
         </p>
 
         {import.meta.env.DEV && (
           <p className="mt-6 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
-            Local layout preview. Exam names and CHSL test rows shown here are
-            preview data. Only the CHSL Tier I sample test can be previewed
-            locally; nothing is published.
+            Local layout preview. CHSL test rows are sample data here. Only the
+            Tier I sample layout can be opened locally; nothing is published.
           </p>
         )}
 
@@ -450,49 +533,176 @@ export default function FreeTests() {
         )}
 
         {!selectedExam && (
-          <>
-            {categories.map((category) => (
-              <section key={category} className="mt-10">
-                <h2 className="text-2xl font-extrabold">{category}</h2>
+          <section className="mt-10" aria-label="Browse exam series">
+            <div className="relative max-w-xl">
+              <Search
+                size={20}
+                aria-hidden="true"
+                className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"
+              />
+              <label htmlFor="exam-search" className="sr-only">
+                Search exam series
+              </label>
+              <input
+                id="exam-search"
+                type="search"
+                value={searchTerm}
+                onChange={(event) => setSearchTerm(event.target.value)}
+                placeholder="Search exam series"
+                className="w-full rounded-2xl border border-slate-200 bg-white py-4 pl-12 pr-4 text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-amber-400 focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white dark:focus:ring-amber-500/30"
+              />
+            </div>
 
-                <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                  {catalog.exams
-                    .filter((exam) => exam.category === category)
-                    .map((exam) => {
-                      const hasTiers = catalog.tiers.some(
-                        (tier) => tier.exam_id === exam.id,
-                      );
+            {catalogLoading && (
+              <p
+                role="status"
+                className="mt-7 text-slate-600 dark:text-slate-300">
+                Loading exam series...
+              </p>
+            )}
 
-                      return (
-                        <button
-                          key={exam.id}
-                          type="button"
-                          onClick={() => {
-                            setExamId(exam.id);
-                            setTierId("");
-                          }}
-                          className="rounded-2xl border border-slate-200 bg-white p-5 text-left shadow-sm transition hover:border-amber-400 hover:shadow-md dark:border-slate-700 dark:bg-slate-900">
-                          <span className="block text-lg font-bold">
-                            {exam.name}
+            {!catalogLoading && catalog.exams.length > 0 && (
+              <div className="mt-7 grid gap-6 lg:grid-cols-[220px_minmax(0,1fr)]">
+                <aside className="self-start rounded-3xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900">
+                  <h2 className="px-3 pb-3 text-xs font-extrabold uppercase tracking-widest text-slate-500 dark:text-slate-400">
+                    Categories
+                  </h2>
+                  <div className="flex gap-2 overflow-x-auto lg:block">
+                    {["All", ...categories].map((category) => (
+                      <button
+                        key={category}
+                        type="button"
+                        aria-pressed={activeCategory === category}
+                        onClick={() => setActiveCategory(category)}
+                        className={`shrink-0 rounded-xl px-3 py-3 text-left text-sm font-semibold transition lg:mb-1 lg:block lg:w-full ${
+                          activeCategory === category
+                            ? "bg-amber-100 text-amber-950 dark:bg-amber-400 dark:text-slate-950"
+                            : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+                        }`}>
+                        {category === "All" ? "All series" : category}
+                      </button>
+                    ))}
+                  </div>
+                </aside>
+
+                <div className="grid auto-rows-max gap-4">
+                  {filteredExams.map((exam) => {
+                    const tiersForExam = catalog.tiers.filter(
+                      (tier) => tier.exam_id === exam.id,
+                    );
+                    const summary =
+                      exam.id === "ssc-chsl" &&
+                      chslSummary?.tierId === "ssc-chsl-tier-1"
+                        ? chslSummary
+                        : null;
+
+                    return (
+                      <button
+                        key={exam.id}
+                        type="button"
+                        onClick={() => {
+                          setExamId(exam.id);
+                          setTierId(
+                            tiersForExam.length === 1 ? tiersForExam[0].id : "",
+                          );
+                        }}
+                        className="group overflow-hidden rounded-3xl border border-slate-200 bg-white text-left shadow-sm transition hover:-translate-y-1 hover:border-amber-400 hover:shadow-lg dark:border-slate-700 dark:bg-slate-900">
+                        <div className="flex flex-wrap items-start justify-between gap-5 bg-gradient-to-br from-amber-50 via-white to-sky-50 px-6 py-7 dark:from-slate-900 dark:via-slate-900 dark:to-slate-800 sm:px-8">
+                          <div className="flex items-start gap-5">
+                            <span
+                              aria-hidden="true"
+                              className="flex h-16 w-16 shrink-0 flex-col items-center justify-center rounded-full border-4 border-amber-400 bg-slate-950 text-amber-300 shadow-md">
+                              <span className="text-[10px] font-extrabold tracking-[.25em]">
+                                SSC
+                              </span>
+                              <span className="text-base font-black leading-tight">
+                                CHSL
+                              </span>
+                            </span>
+                            <div>
+                              <span className="text-xs font-extrabold uppercase tracking-widest text-amber-700 dark:text-amber-300">
+                                {exam.category} test series
+                              </span>
+                              <h2 className="mt-2 text-2xl font-extrabold text-slate-950 dark:text-white sm:text-3xl">
+                                {exam.name}
+                              </h2>
+                              <p className="mt-2 max-w-xl text-sm leading-6 text-slate-600 dark:text-slate-300">
+                                Full-length and subject-wise practice. See
+                                exactly which tests are ready before you begin.
+                              </p>
+                            </div>
+                          </div>
+                          <span className="rounded-full border border-amber-200 bg-white px-4 py-1.5 text-xs font-extrabold text-amber-900 dark:border-amber-400/40 dark:bg-slate-800 dark:text-amber-300">
+                            {tiersForExam.length === 1
+                              ? tiersForExam[0].name
+                              : `${tiersForExam.length} tiers listed`}
                           </span>
-                          <span className="mt-2 block text-sm text-slate-500 dark:text-slate-300">
-                            {hasTiers
-                              ? "View tiers"
-                              : "Tier details being prepared"}
-                          </span>
-                        </button>
-                      );
-                    })}
+                        </div>
+
+                        {summary ? (
+                          <div className="grid grid-cols-2 gap-3 border-t border-slate-100 px-6 py-6 dark:border-slate-700 sm:grid-cols-4 sm:px-8">
+                            {[
+                              [summary.total, "test titles listed"],
+                              [summary.full, "full-length mocks"],
+                              [summary.subject, "subject-wise tests"],
+                              [
+                                import.meta.env.DEV
+                                  ? "Sample"
+                                  : summary.freeReady,
+                                import.meta.env.DEV
+                                  ? "local layout preview"
+                                  : "free tests ready",
+                              ],
+                            ].map(([value, label]) => (
+                              <span
+                                key={label}
+                                className="rounded-2xl bg-slate-50 px-4 py-3 dark:bg-slate-800">
+                                <span className="block text-xl font-extrabold text-slate-950 dark:text-white">
+                                  {value}
+                                </span>
+                                <span className="mt-1 block text-xs font-medium text-slate-600 dark:text-slate-300">
+                                  {label}
+                                </span>
+                              </span>
+                            ))}
+                          </div>
+                        ) : (
+                          <p className="border-t border-slate-100 px-6 py-5 text-sm text-slate-600 dark:border-slate-700 dark:text-slate-300 sm:px-8">
+                            Open this series to check current test availability.
+                          </p>
+                        )}
+
+                        <span className="flex items-center justify-between border-t border-slate-100 px-6 py-5 text-sm font-extrabold text-amber-700 dark:border-slate-700 dark:text-amber-300 sm:px-8">
+                          Explore{" "}
+                          {tiersForExam.length === 1
+                            ? tiersForExam[0].name
+                            : "tiers"}{" "}
+                          tests
+                          <ArrowRight
+                            size={19}
+                            aria-hidden="true"
+                            className="transition group-hover:translate-x-1"
+                          />
+                        </span>
+                      </button>
+                    );
+                  })}
+
+                  {filteredExams.length === 0 && (
+                    <p className="rounded-3xl border border-slate-200 bg-white p-8 text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
+                      No exam series match your search.
+                    </p>
+                  )}
                 </div>
-              </section>
-            ))}
+              </div>
+            )}
 
-            {!catalogError && catalog.exams.length === 0 && (
-              <p className="mt-10 rounded-2xl border border-slate-200 bg-white p-6 text-slate-600">
+            {!catalogLoading && !catalogError && catalog.exams.length === 0 && (
+              <p className="mt-7 rounded-2xl border border-slate-200 bg-white p-6 text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
                 No exam series are listed yet.
               </p>
             )}
-          </>
+          </section>
         )}
 
         {selectedExam && !selectedTier && (
@@ -559,8 +769,8 @@ export default function FreeTests() {
                     <p className="text-sm">subject tests listed</p>
                   </div>
                   <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5 text-slate-950">
-                    <strong className="text-2xl">{freeCount}</strong>
-                    <p className="text-sm">designated free</p>
+                    <strong className="text-2xl">{tests.length}</strong>
+                    <p className="text-sm">test titles listed</p>
                   </div>
                 </div>
 
@@ -573,72 +783,72 @@ export default function FreeTests() {
                 )}
 
                 {accessError && (
-                  <p role="status" className="mt-6 rounded-xl bg-amber-50 p-4 text-amber-900">
+                  <p
+                    role="status"
+                    className="mt-6 rounded-xl bg-amber-50 p-4 text-amber-900">
                     {accessError} Paid test access could not be confirmed.
                   </p>
                 )}
 
-                {fullTests.length > 0 && (
-                  <TestTable
-                    title="Full-length tests"
-                    description="Complete mock tests for this tier"
-                    rows={fullTests}
-                    available={available}
-                    hasPaidAccess={hasPaidAccess}
-                    accessPending={authLoading || accessPending || Boolean(accessError)}
-                    onPaidSelect={(test) =>
-                      navigate(`/tests/payment/${tierId}`, {
-                        state: { testTitle: test.title },
-                      })
-                    }
-                  />
-                )}
+                <div className="mt-8">
+                  <h2
+                    id="test-category-label"
+                    className="text-sm font-extrabold uppercase tracking-widest text-slate-500 dark:text-slate-300">
+                    Browse by test type
+                  </h2>
 
-                {subjectNames.length > 0 && (
-                  <>
-                    <div className="mt-12">
-                      <h2 className="text-3xl font-extrabold">
-                        Subject-wise tests
-                      </h2>
-                      <p className="mt-2 text-slate-600 dark:text-slate-300">
-                        Choose a subject to see its tests.
-                      </p>
+                  <div
+                    role="group"
+                    aria-labelledby="test-category-label"
+                    className="mt-4 flex gap-2 overflow-x-auto pb-2">
+                    {testTabs.map((tab) => (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        aria-pressed={activeTestTab === tab.id}
+                        onClick={() => setTestTab(tab.id)}
+                        className={`shrink-0 whitespace-nowrap rounded-xl px-4 py-3 text-sm font-bold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500 ${
+                          activeTestTab === tab.id
+                            ? "bg-slate-950 text-white shadow-sm dark:bg-amber-400 dark:text-slate-950"
+                            : "border border-slate-200 bg-white text-slate-700 hover:border-amber-400 hover:bg-amber-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                        }`}>
+                        {tab.label}
+                        <span
+                          className={`ml-2 rounded-full px-2 py-0.5 text-xs ${
+                            activeTestTab === tab.id
+                              ? "bg-white/20 text-white dark:bg-slate-950/10 dark:text-slate-950"
+                              : "bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-300"
+                          }`}>
+                          {tab.count}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
 
-                      <div
-                        className="mt-5 flex flex-wrap gap-2"
-                        aria-label="Choose subject">
-                        {subjectNames.map((name) => (
-                          <button
-                            key={name}
-                            type="button"
-                            aria-pressed={activeSubject === name}
-                            onClick={() => setSubject(name)}
-                            className={`rounded-full px-4 py-2.5 text-sm font-bold transition ${
-                              activeSubject === name
-                                ? "bg-slate-950 text-white dark:bg-amber-400 dark:text-slate-950"
-                                : "border border-slate-200 bg-white text-slate-700 hover:border-amber-400 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
-                            }`}>
-                            {name}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-
-                    <TestTable
-                      title={`${activeSubject} tests`}
-                      description="Focused practice for this subject"
-                      rows={selectedSubjectTests}
-                      available={available}
-                      hasPaidAccess={hasPaidAccess}
-                      accessPending={authLoading || accessPending || Boolean(accessError)}
-                      onPaidSelect={(test) =>
-                        navigate(`/tests/payment/${tierId}`, {
-                          state: { testTitle: test.title },
-                        })
-                      }
-                    />
-                  </>
-                )}
+                <TestTable
+                  title={
+                    activeTestTab === "full"
+                      ? "Full-length tests"
+                      : `${activeTestTab} tests`
+                  }
+                  description={
+                    activeTestTab === "full"
+                      ? "Complete mock tests for this tier"
+                      : "Focused practice for this subject"
+                  }
+                  rows={selectedTestRows}
+                  available={available}
+                  hasPaidAccess={hasPaidAccess}
+                  accessPending={
+                    authLoading || accessPending || Boolean(accessError)
+                  }
+                  onPaidSelect={(test) =>
+                    navigate(`/tests/payment/${tierId}`, {
+                      state: { testTitle: test.title },
+                    })
+                  }
+                />
               </>
             )}
           </>
