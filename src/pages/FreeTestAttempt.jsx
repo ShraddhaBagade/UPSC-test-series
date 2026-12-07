@@ -569,15 +569,21 @@ export default function FreeTestAttempt() {
   const activeSectionName =
     activeSection?.name ?? test?.questions[sectionStart]?.section ?? "";
   const activeQuestionReady =
-    current >= sectionStart && current < sectionEnd &&
+    current >= sectionStart &&
+    current < sectionEnd &&
     Boolean(test?.questions[current]?.prompt);
 
   useEffect(() => {
     if (
-      !test || test.id === "preview" || !progress?.attemptId ||
-      progress.submittedAt || Date.now() >= progress.endAt ||
-      !activeSection || test.questions[sectionStart]?.prompt
-    ) return undefined;
+      !test ||
+      test.id === "preview" ||
+      !progress?.attemptId ||
+      progress.submittedAt ||
+      Date.now() >= progress.endAt ||
+      !activeSection ||
+      test.questions[sectionStart]?.prompt
+    )
+      return undefined;
 
     let active = true;
     setSectionLoadError("");
@@ -589,31 +595,50 @@ export default function FreeTestAttempt() {
           body: JSON.stringify({ attemptId: progress.attemptId }),
         });
         const data = await response.json();
-        if (!response.ok || data.sectionIndex !== activeSectionIndex ||
-          !Array.isArray(data.questions) || data.questions.length !== sectionEnd - sectionStart ||
-          data.questions.some((question, offset) =>
-            question.questionNumber !== sectionStart + offset + 1 ||
-            question.id !== test.questions[sectionStart + offset]?.id ||
-            question.section !== activeSection.name ||
-            !question.prompt || question.options?.length !== 4
-          )) {
+        if (
+          !response.ok ||
+          data.sectionIndex !== activeSectionIndex ||
+          !Array.isArray(data.questions) ||
+          data.questions.length !== sectionEnd - sectionStart ||
+          data.questions.some(
+            (question, offset) =>
+              question.questionNumber !== sectionStart + offset + 1 ||
+              question.id !== test.questions[sectionStart + offset]?.id ||
+              question.section !== activeSection.name ||
+              !question.prompt ||
+              question.options?.length !== 4,
+          )
+        ) {
           throw new Error(data.error || "Could not load this section yet.");
         }
-        if (active) setTest((previous) => ({
-          ...previous,
-          questions: previous.questions.map((question, index) =>
-            index >= sectionStart && index < sectionEnd
-              ? data.questions[index - sectionStart]
-              : question,
-          ),
-        }));
+        if (active)
+          setTest((previous) => ({
+            ...previous,
+            questions: previous.questions.map((question, index) =>
+              index >= sectionStart && index < sectionEnd
+                ? data.questions[index - sectionStart]
+                : question,
+            ),
+          }));
       } catch (error) {
-        if (active) setSectionLoadError(error.message || "Could not load this section.");
+        if (active)
+          setSectionLoadError(error.message || "Could not load this section.");
       }
     })();
-    return () => { active = false; };
-  }, [test, progress?.attemptId, progress?.submittedAt, progress?.endAt,
-    activeSectionIndex, activeSection?.name, sectionStart, sectionEnd, sectionRetry]);
+    return () => {
+      active = false;
+    };
+  }, [
+    test,
+    progress?.attemptId,
+    progress?.submittedAt,
+    progress?.endAt,
+    activeSectionIndex,
+    activeSection?.name,
+    sectionStart,
+    sectionEnd,
+    sectionRetry,
+  ]);
   const answeredCount = test
     ? test.questions.filter((q) => Number.isInteger(progress?.answers[q.id]))
         .length
@@ -625,7 +650,9 @@ export default function FreeTestAttempt() {
     : 0;
   const result = progress?.result;
   const reviewQuestions =
-    result?.review?.length === test?.questions.length &&
+    Array.isArray(result?.review) &&
+    Array.isArray(test?.questions) &&
+    result.review.length === test.questions.length &&
     result.review.every(
       (item) =>
         typeof item.prompt === "string" &&
@@ -926,10 +953,13 @@ export default function FreeTestAttempt() {
                     minutes.
                   </li>
                   <li>
-                    ExamByte practice rule: {test.sections?.map((rule) =>
-                      `${rule.name} ${rule.timeLimitMinutes} min`,
-                    ).join(" · ") || "15 minutes per section"}.
-                    Finished sections lock automatically; this is a platform
+                    ExamByte practice rule:{" "}
+                    {test.sections
+                      ?.map(
+                        (rule) => `${rule.name} ${rule.timeLimitMinutes} min`,
+                      )
+                      .join(" · ") || "15 minutes per section"}
+                    . Finished sections lock automatically; this is a platform
                     practice rule, not an official exam timing claim.
                   </li>
                   <li>
@@ -946,8 +976,8 @@ export default function FreeTestAttempt() {
                   {test.id !== "preview" && (
                     <li className="font-bold text-amber-800">
                       You get one attempt at this test. The timer starts when
-                      you press Begin and cannot be paused or restarted.
-                      You may return to this page to resume before time is over.
+                      you press Begin and cannot be paused or restarted. You may
+                      return to this page to resume before time is over.
                     </li>
                   )}
                 </ul>
@@ -1091,15 +1121,23 @@ export default function FreeTestAttempt() {
                   </p>
                   <div className="mt-5 grid gap-3 sm:grid-cols-3">
                     <div className="rounded-xl bg-white/80 p-4 dark:bg-slate-800">
-                      <strong className="block text-2xl">{result?.accuracy}%</strong>
-                      <span className="text-sm">Accuracy of attempted questions</span>
+                      <strong className="block text-2xl">
+                        {result?.accuracy}%
+                      </strong>
+                      <span className="text-sm">
+                        Accuracy of attempted questions
+                      </span>
                     </div>
                     <div className="rounded-xl bg-white/80 p-4 dark:bg-slate-800">
-                      <strong className="block text-2xl">{result?.attempted}</strong>
+                      <strong className="block text-2xl">
+                        {result?.attempted}
+                      </strong>
                       <span className="text-sm">Attempted</span>
                     </div>
                     <div className="rounded-xl bg-white/80 p-4 dark:bg-slate-800">
-                      <strong className="block text-2xl">{result?.unanswered}</strong>
+                      <strong className="block text-2xl">
+                        {result?.unanswered}
+                      </strong>
                       <span className="text-sm">Unanswered</span>
                     </div>
                   </div>
@@ -1112,8 +1150,9 @@ export default function FreeTestAttempt() {
                           <strong>{section.section}</strong>
                           <p>
                             {section.score} / {section.maximumScore} marks ·{" "}
-                            {section.correct} correct · {section.incorrect} wrong ·{" "}
-                            {section.unanswered} unanswered · {section.accuracy}% accuracy
+                            {section.correct} correct · {section.incorrect}{" "}
+                            wrong · {section.unanswered} unanswered ·{" "}
+                            {section.accuracy}% accuracy
                           </p>
                         </div>
                       ))}
@@ -1324,11 +1363,18 @@ export default function FreeTestAttempt() {
                   </div>
                   <div className="mt-3">
                     {!activeQuestionReady && (
-                      <p role="status" className="rounded-lg bg-amber-50 p-4 text-sm">
-                        {sectionLoadError || "Loading this section's questions..."}
+                      <p
+                        role="status"
+                        className="rounded-lg bg-amber-50 p-4 text-sm">
+                        {sectionLoadError ||
+                          "Loading this section's questions..."}
                         {sectionLoadError && (
-                          <button type="button" className="ml-2 font-bold underline"
-                            onClick={() => setSectionRetry((value) => value + 1)}>
+                          <button
+                            type="button"
+                            className="ml-2 font-bold underline"
+                            onClick={() =>
+                              setSectionRetry((value) => value + 1)
+                            }>
                             Retry
                           </button>
                         )}
@@ -1515,9 +1561,14 @@ export default function FreeTestAttempt() {
                     ) : (
                       <ul className="list-disc space-y-2 pl-5">
                         <li>
-                          ExamByte practice: {sectionRules.map((rule) =>
-                            `${rule.name} ${rule.timeLimitMinutes} min`,
-                          ).join(" · ")}. A section locks when its time ends.
+                          ExamByte practice:{" "}
+                          {sectionRules
+                            .map(
+                              (rule) =>
+                                `${rule.name} ${rule.timeLimitMinutes} min`,
+                            )
+                            .join(" · ")}
+                          . A section locks when its time ends.
                         </li>
                         <li>
                           +{test.marksPerCorrect} correct; −
