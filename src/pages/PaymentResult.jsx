@@ -124,7 +124,7 @@ export default function PaymentResult() {
 
               <p className="mt-3 text-slate-600 dark:text-slate-300">
                 {isTierPurchase && status === "paid"
-                  ? "Your payment has been verified. Your SSC CHSL Tier I paid tests are now unlocked."
+                  ? "Your payment has been verified. Your SSC CHSL pass covers paid Tier I and Tier II tests when they are published."
                   : isTierPurchase && status === "failed"
                     ? "The test-series pass was not unlocked. Check again before attempting another payment."
                     : details.description}

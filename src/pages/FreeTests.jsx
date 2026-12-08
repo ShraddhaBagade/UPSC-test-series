@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import {
   ArrowRight,
   ChevronLeft,
@@ -12,19 +12,9 @@ import Header from "../components/Header";
 import Footer from "../components/Footer";
 import { useAuth } from "../lib/AuthContext";
 import { authFetch } from "../lib/authFetch";
-
-// Local layout data mirrors the single listed Preview exam.
-export const LOCAL_CATALOG = {
-  exams: [{ id: "ssc-chsl", name: "SSC CHSL", category: "SSC" }],
-  tiers: [
-    {
-      id: "ssc-chsl-tier-1",
-      exam_id: "ssc-chsl",
-      name: "Tier I",
-      display_order: 1,
-    },
-  ],
-};
+import TierPayment from "./TierPayment";
+import PassArtwork from "../components/PassArtwork";
+import { LOCAL_CATALOG } from "../data/localCatalog";
 
 const CHSL_SUBJECTS = [
   { name: "English", slug: "english" },
@@ -69,6 +59,7 @@ function TestTable({
   available,
   hasPaidAccess,
   accessPending,
+  passEligible,
   onPaidSelect,
 }) {
   return (
@@ -132,7 +123,11 @@ function TestTable({
                       ? "Start free test"
                       : "Open paid test"}
                 </Link>
-              ) : !test.is_published || free ? (
+              ) : !passEligible ? (
+                <span className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-slate-100 px-5 text-sm font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                  Checkout not available
+                </span>
+              ) : free || (!test.is_published && hasPaidAccess) ? (
                 <span className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-amber-50 px-5 text-sm font-bold text-amber-800 dark:bg-slate-800 dark:text-amber-300">
                   Questions being prepared
                 </span>
@@ -144,9 +139,9 @@ function TestTable({
                 <button
                   type="button"
                   onClick={() => onPaidSelect(test)}
-                  className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-slate-300 px-5 font-bold text-slate-800 hover:border-amber-400 hover:bg-amber-50 dark:border-slate-600 dark:text-white dark:hover:bg-slate-800">
+                  className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-[#d8cee7] bg-[#f8f5fc] px-5 font-bold text-[#4b3f67] transition hover:border-[#ad99cb] hover:bg-[#eee8f7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7764a4] dark:border-slate-600 dark:bg-slate-800 dark:text-white">
                   <LockKeyhole size={16} />
-                  View payment options
+                  Unlock paid tests
                 </button>
               )}
             </div>
@@ -158,7 +153,6 @@ function TestTable({
 }
 
 export default function FreeTests() {
-  const navigate = useNavigate();
   const { user, loading: authLoading } = useAuth();
   const userId = user?.id;
 
@@ -179,9 +173,13 @@ export default function FreeTests() {
   const [availabilityError, setAvailabilityError] = useState("");
   const [testTab, setTestTab] = useState("full");
   const [selectedPaid, setSelectedPaid] = useState(null);
+  const [dialogStep, setDialogStep] = useState("unlock");
+  const dialogHostRef = useRef(null);
+  const priorFocusRef = useRef(null);
   const [tierAccess, setTierAccess] = useState({
     tierId: "",
     hasAccess: false,
+    pricePaise: null,
   });
   const [accessPending, setAccessPending] = useState(false);
   const [accessError, setAccessError] = useState("");
@@ -190,7 +188,7 @@ export default function FreeTests() {
     if (!tierId || !userId || import.meta.env.DEV) return undefined;
 
     const controller = new AbortController();
-    setTierAccess({ tierId: "", hasAccess: false });
+    setTierAccess({ tierId: "", hasAccess: false, pricePaise: null });
     setAccessPending(true);
     setAccessError("");
 
@@ -207,7 +205,7 @@ export default function FreeTests() {
         }
 
         if (!controller.signal.aborted) {
-          setTierAccess({ tierId, hasAccess: data.hasAccess === true });
+          setTierAccess({ tierId, hasAccess: data.hasAccess === true, pricePaise: data.pricePaise });
         }
       } catch (error) {
         if (!controller.signal.aborted) {
@@ -405,12 +403,50 @@ export default function FreeTests() {
     if (!selectedPaid) return undefined;
 
     function closeOnEscape(event) {
-      if (event.key === "Escape") setSelectedPaid(null);
+      if (event.key === "Escape") {
+        setSelectedPaid(null);
+        priorFocusRef.current?.focus();
+      }
     }
 
+    const priorOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     window.addEventListener("keydown", closeOnEscape);
-    return () => window.removeEventListener("keydown", closeOnEscape);
+    return () => {
+      document.body.style.overflow = priorOverflow;
+      window.removeEventListener("keydown", closeOnEscape);
+    };
   }, [selectedPaid]);
+
+  useEffect(() => {
+    if (!selectedPaid) return;
+    const focusFrame = requestAnimationFrame(() => {
+      dialogHostRef.current?.querySelector("[data-dialog-focus]")?.focus();
+    });
+    return () => cancelAnimationFrame(focusFrame);
+  }, [selectedPaid, dialogStep]);
+
+  function closePaidDialog() {
+    setSelectedPaid(null);
+    priorFocusRef.current?.focus();
+  }
+
+  function keepFocusInDialog(event) {
+    if (event.key !== "Tab") return;
+    const elements = [...(dialogHostRef.current?.querySelectorAll(
+      'a[href], button:not([disabled]), input:not([disabled]), [tabindex="0"]',
+    ) || [])].filter((element) => element.getClientRects().length > 0);
+    if (!elements.length) return;
+    const first = elements[0];
+    const last = elements[elements.length - 1];
+    if (event.shiftKey && (document.activeElement === first || !dialogHostRef.current.contains(document.activeElement))) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && (document.activeElement === last || !dialogHostRef.current.contains(document.activeElement))) {
+      event.preventDefault();
+      first.focus();
+    }
+  }
 
   const selectedExam = catalog.exams.find((exam) => exam.id === examId);
   const selectedTier = catalog.tiers.find((tier) => tier.id === tierId);
@@ -442,6 +478,10 @@ export default function FreeTests() {
   const tests = tierData.tierId === tierId ? tierData.tests : [];
   const hasPaidAccess =
     tierAccess.tierId === tierId && tierAccess.hasAccess && Boolean(userId);
+  const passEligible = ["ssc-chsl-tier-1", "ssc-chsl-tier-2"].includes(tierId);
+  const passPricePaise = tierAccess.tierId === tierId && Number.isInteger(tierAccess.pricePaise)
+    ? tierAccess.pricePaise
+    : catalog.chslPass?.pricePaise;
   const fullTests = tests.filter((test) => test.test_type === "full");
   const subjectTests = tests.filter((test) => test.test_type === "subject");
 
@@ -840,14 +880,13 @@ export default function FreeTests() {
                   rows={selectedTestRows}
                   available={available}
                   hasPaidAccess={hasPaidAccess}
-                  accessPending={
-                    authLoading || accessPending || Boolean(accessError)
-                  }
-                  onPaidSelect={(test) =>
-                    navigate(`/tests/payment/${tierId}`, {
-                      state: { testTitle: test.title },
-                    })
-                  }
+                  passEligible={passEligible}
+                  accessPending={authLoading || accessPending}
+                  onPaidSelect={(test) => {
+                    priorFocusRef.current = document.activeElement;
+                    setDialogStep("unlock");
+                    setSelectedPaid(test);
+                  }}
                 />
               </>
             )}
@@ -859,46 +898,57 @@ export default function FreeTests() {
 
       {selectedPaid && (
         <div
-          className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/70 p-4"
+          ref={dialogHostRef}
+          onKeyDown={keepFocusInDialog}
+          className="fixed inset-0 z-[70] flex items-center justify-center bg-[#272637]/55 p-3 backdrop-blur-sm sm:p-5"
           onMouseDown={(event) => {
             if (event.target === event.currentTarget) {
-              setSelectedPaid(null);
+              closePaidDialog();
             }
           }}>
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="payment-title"
-            className="w-full max-w-md rounded-3xl bg-white p-7 text-slate-950 shadow-2xl">
-            <button
-              type="button"
-              onClick={() => setSelectedPaid(null)}
-              aria-label="Close payment options"
-              className="float-right rounded-lg p-2 hover:bg-slate-100">
-              <X size={20} />
-            </button>
-
-            <span className="inline-flex rounded-full bg-amber-100 px-3 py-1 text-xs font-extrabold text-amber-900">
-              PAID TEST · PLANNED
-            </span>
-            <h2 id="payment-title" className="mt-4 text-2xl font-extrabold">
-              Unlock {selectedPaid.title}
-            </h2>
-            <p className="mt-3 text-slate-600">
-              Pricing will appear here when secure test checkout is ready. No
-              payment is being collected yet.
-            </p>
-            <div className="mt-6 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
-              Existing PDF purchases do not unlock tests. Test purchases will be
-              verified separately.
+          {dialogStep === "unlock" ? (
+            <div role="dialog" aria-modal="true" aria-labelledby="unlock-title"
+              aria-describedby="unlock-description"
+              className="relative max-h-[92dvh] w-full max-w-[820px] overflow-y-auto rounded-[26px] border border-[#e9dfc9] border-t-4 border-t-[#f4c84a] bg-[#fffefb] text-[#302a37] shadow-[0_34px_90px_-18px_rgba(30,26,38,0.34)]">
+              <button data-dialog-focus type="button" onClick={closePaidDialog} aria-label="Close pass details"
+                className="absolute right-5 top-5 z-10 rounded-full border border-[#e7e0d6] bg-white p-2 text-[#665e69] shadow-sm transition hover:bg-[#fff8e8] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500">
+                <X size={18} />
+              </button>
+              <div className="grid md:grid-cols-[260px_minmax(0,1fr)]">
+                <aside className="relative flex min-h-28 flex-col overflow-hidden bg-gradient-to-br from-[#ffe08a] via-[#f7e6cb] to-[#e9e3f1] px-6 py-6 md:min-h-[450px] md:p-8">
+                  <div className="relative z-10 flex items-center gap-3">
+                    <img src="/exambyte-logo.webp" alt="" className="h-11 w-11 rounded-full border border-[#e9be56] bg-[#ffcd38] object-cover" />
+                    <span className="text-lg font-extrabold tracking-tight">ExamByte</span>
+                  </div>
+                  <div className="relative hidden flex-1 items-center justify-center md:flex"><PassArtwork /></div>
+                  <div aria-hidden="true" className="relative hidden gap-1.5 md:flex">
+                    <span className="h-1.5 w-10 rounded-full bg-[#5b4664]" />
+                    <span className="h-1.5 w-5 rounded-full bg-white/70" />
+                  </div>
+                </aside>
+                <section className="flex flex-col px-6 pb-8 pt-10 sm:px-10 md:min-h-[450px] md:py-12">
+                  <h2 id="unlock-title" className="max-w-md pr-8 text-[29px] font-extrabold leading-[1.14] tracking-tight sm:text-[36px]">SSC CHSL Tier I + Tier II</h2>
+                  <div aria-hidden="true" className="mt-5 h-1.5 w-14 rounded-full bg-[#f2c64c]" />
+                  <div className="mt-9 flex items-center justify-between gap-5 rounded-2xl border border-[#ebdcbb] border-l-4 border-l-[#f1c348] bg-gradient-to-r from-[#fff8e6] to-[#fffdf7] px-5 py-5 shadow-[0_10px_26px_rgba(113,82,47,0.07)]">
+                    <span aria-hidden="true" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white text-[#5d4b68] shadow-sm"><LockKeyhole size={22} /></span>
+                    <strong className="text-[30px] leading-none tracking-tight">{Number.isInteger(passPricePaise) ? "₹" + (passPricePaise / 100).toLocaleString("en-IN") : "Price at checkout"}</strong>
+                  </div>
+                  <p id="unlock-description" className="mt-6 flex items-start gap-2.5 text-sm leading-6 text-[#685d70]"><span aria-hidden="true" className="mt-2 h-2 w-2 shrink-0 rounded-full bg-[#e8b93a]" />Paid Tier I and Tier II mocks are included. Tier II tests are not available yet.</p>
+                  <button type="button" onClick={() => setDialogStep("checkout")}
+                    className="mt-8 flex min-h-14 w-full items-center justify-center gap-3 rounded-xl border border-[#e1ae29] bg-[#ffd34f] px-5 py-3 font-extrabold text-[#302a37] shadow-[0_8px_20px_rgba(187,136,35,0.20)] transition hover:-translate-y-0.5 hover:bg-[#ffdf78] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8b6aa3] md:mt-auto">
+                    Continue <ArrowRight size={19} />
+                  </button>
+                </section>
+              </div>
             </div>
-            <button
-              type="button"
-              onClick={() => setSelectedPaid(null)}
-              className="mt-6 w-full rounded-xl bg-slate-950 px-5 py-3 font-bold text-white">
-              Back to tests
-            </button>
-          </div>
+          ) : (
+            <TierPayment
+              asDialog
+              tierIdOverride={tierId}
+              onBack={() => setDialogStep("unlock")}
+              onClose={closePaidDialog}
+            />
+          )}
         </div>
       )}
     </div>

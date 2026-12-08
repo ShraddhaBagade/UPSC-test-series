@@ -5,7 +5,7 @@ import {
   requireUser,
   sendJson,
 } from "../serverless/examByteServer.js";
-import { getTierProduct, isTierCheckoutEnabledForUser } from "../serverless/tierProduct.js";
+import { getPassOrderTierId, getTierProduct, isTierCheckoutEnabledForUser } from "../serverless/tierProduct.js";
 
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "private, no-store");
@@ -29,12 +29,13 @@ export default async function handler(req, res) {
 
     if (tierError) throw new HttpError(500, "Could not check the exam tier.");
     if (!tier) throw new HttpError(404, "Exam tier not found.");
+    const orderTierId = getPassOrderTierId(tierId);
 
     const { data: order, error: orderError } = await supabase
       .from("exambyte_tier_orders")
       .select("id")
       .eq("user_id", user.id)
-      .eq("tier_id", tierId)
+      .eq("tier_id", orderTierId || tierId)
       .eq("status", "paid")
       .limit(1)
       .maybeSingle();
@@ -45,9 +46,9 @@ export default async function handler(req, res) {
 
     return sendJson(res, 200, {
       tierId,
-      hasAccess: Boolean(order),
+      hasAccess: Boolean(orderTierId && order),
       pricePaise: getTierProduct(tierId)?.amountPaise ?? null,
-      checkoutEnabled: isTierCheckoutEnabledForUser(user.id),
+      checkoutEnabled: Boolean(orderTierId) && isTierCheckoutEnabledForUser(user.id),
     });
   } catch (error) {
     console.error("Checking tier access failed:", error);

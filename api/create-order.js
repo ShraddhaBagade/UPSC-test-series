@@ -11,13 +11,14 @@ import {
   sendJson,
   validateCustomer,
 } from "../serverless/examByteServer.js";
-import { getTierProduct, isTierCheckoutEnabledForUser } from "../serverless/tierProduct.js";
+import { getPassOrderTierId, getTierProduct, isTierCheckoutEnabledForUser } from "../serverless/tierProduct.js";
 
 async function createTierOrder(req, res) {
   const user = await requireUser(req);
   const tierId = req.body?.tierId;
+  const orderTierId = getPassOrderTierId(tierId);
   const product = getTierProduct(tierId);
-  if (!product) throw new HttpError(400, "This test-series pass is not for sale yet.");
+  if (!product || !orderTierId) throw new HttpError(400, "This test-series pass is not for sale yet.");
   if (!isTierCheckoutEnabledForUser(user.id)) {
     throw new HttpError(503, "Test-series checkout is not open yet.");
   }
@@ -30,7 +31,7 @@ async function createTierOrder(req, res) {
   const { data: tier, error: tierError } = await supabase
     .from("exambyte_exam_tiers")
     .select("id,exam_id")
-    .eq("id", tierId)
+    .eq("id", orderTierId)
     .eq("is_listed", true)
     .maybeSingle();
   if (tierError || !tier || tier.exam_id !== "ssc-chsl") {
@@ -48,7 +49,7 @@ async function createTierOrder(req, res) {
     .from("exambyte_tier_orders")
     .select("id")
     .eq("user_id", user.id)
-    .eq("tier_id", tierId)
+    .eq("tier_id", orderTierId)
     .eq("status", "paid")
     .limit(1)
     .maybeSingle();
@@ -61,7 +62,7 @@ async function createTierOrder(req, res) {
     .insert({
       cashfree_order_id: cashfreeOrderId,
       user_id: user.id,
-      tier_id: tierId,
+      tier_id: orderTierId,
       amount_paise: product.amountPaise,
       currency: "INR",
       status: "created",

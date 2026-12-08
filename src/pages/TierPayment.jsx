@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
-import { Link, useLocation, useParams } from "react-router-dom";
-import { ArrowLeft, LockKeyhole, ShieldCheck } from "lucide-react";
+import { Link, useParams } from "react-router-dom";
+import { ArrowLeft, ShieldCheck, X } from "lucide-react";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
+import PassArtwork from "../components/PassArtwork";
 import { useAuth } from "../lib/AuthContext";
 import { authFetch } from "../lib/authFetch";
-import { LOCAL_CATALOG } from "./FreeTests";
+import { LOCAL_CATALOG } from "../data/localCatalog";
 
 const localPreview = import.meta.env.DEV;
 
@@ -20,9 +21,9 @@ function loadCashfree() {
   });
 }
 
-export default function TierPayment() {
-  const { tierId } = useParams();
-  const location = useLocation();
+export default function TierPayment({ asDialog = false, tierIdOverride, onBack, onClose }) {
+  const { tierId: routeTierId } = useParams();
+  const tierId = tierIdOverride || routeTierId;
   const { user } = useAuth();
 
   const [catalog, setCatalog] = useState(localPreview ? LOCAL_CATALOG : null);
@@ -32,7 +33,7 @@ export default function TierPayment() {
   const [checkingAccess, setCheckingAccess] = useState(!localPreview);
   const [hasAccess, setHasAccess] = useState(null);
   const [accessError, setAccessError] = useState("");
-  const [pricePaise, setPricePaise] = useState(null);
+  const [pricePaise, setPricePaise] = useState(localPreview ? LOCAL_CATALOG.chslPass.pricePaise : null);
   const [checkoutEnabled, setCheckoutEnabled] = useState(false);
   const [fullName, setFullName] = useState("");
   const [mobile, setMobile] = useState("");
@@ -128,7 +129,7 @@ export default function TierPayment() {
 
   const tier = catalog?.tiers.find((item) => item.id === tierId);
   const exam = catalog?.exams.find((item) => item.id === tier?.exam_id);
-  const selectedTest = location.state?.testTitle;
+  const supportedTier = ["ssc-chsl-tier-1", "ssc-chsl-tier-2"].includes(tierId) && tier?.exam_id === "ssc-chsl";
 
   async function beginCheckout(event) {
     event.preventDefault();
@@ -181,153 +182,117 @@ export default function TierPayment() {
     accessMessage = accessError;
   } else if (hasAccess) {
     accessMessage =
-      "A verified tier purchase is recorded. Published tests for this tier can be opened from the test catalog; unpublished tests remain unavailable.";
+      "Your SSC CHSL pass is active. Published paid Tier I and Tier II tests can be opened from the test catalog; planned tests remain unavailable.";
   } else {
     accessMessage =
-      "No purchase is recorded yet. One pass unlocks the paid full-length and sectional tests in this tier as they become available.";
+      "No SSC CHSL pass is recorded yet. One purchase covers paid Tier I and Tier II tests as they become available.";
   }
 
-  return (
-    <div className="flex min-h-screen flex-col bg-[#f8f9fd] text-slate-900 dark:bg-slate-950 dark:text-white">
-      <Header />
+  const paymentForm = !hasAccess && !accessError && (localPreview || (pricePaise && checkoutEnabled)) && (
+    <form onSubmit={beginCheckout} className="mt-6">
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div>
+          <label className="mb-1.5 block text-sm font-bold text-[#363241]" htmlFor="tier-buyer-name">Full name</label>
+          <input id="tier-buyer-name" autoComplete="name" value={fullName}
+            onChange={(event) => setFullName(event.target.value)} required minLength={2}
+            placeholder="As on your account"
+            className="w-full rounded-xl border border-[#dfdce5] bg-white px-3.5 py-3 text-[#282635] outline-none transition placeholder:text-[#9995a4] focus:border-[#9c88ba] focus:ring-2 focus:ring-[#eee7f6]" />
+        </div>
+        <div>
+          <label className="mb-1.5 block text-sm font-bold text-[#363241]" htmlFor="tier-buyer-mobile">Mobile number</label>
+          <input id="tier-buyer-mobile" type="tel" autoComplete="tel" inputMode="numeric" value={mobile}
+            onChange={(event) => setMobile(event.target.value)} required pattern="[0-9]{10}"
+            placeholder="10-digit number"
+            className="w-full rounded-xl border border-[#dfdce5] bg-white px-3.5 py-3 text-[#282635] outline-none transition placeholder:text-[#9995a4] focus:border-[#9c88ba] focus:ring-2 focus:ring-[#eee7f6]" />
+        </div>
+      </div>
+      <label className="mt-5 flex items-start gap-3 rounded-xl border border-[#ece9ef] bg-[#faf9fc] p-3 text-xs leading-5 text-[#565263]">
+        <input type="checkbox" checked={acceptedTerms}
+          onChange={(event) => setAcceptedTerms(event.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-[#665486]" />
+        <span>I agree to the <Link to="/terms" className="font-bold text-[#5b4e80] underline underline-offset-2">Terms</Link> and
+          <Link to="/refund-policy" className="ml-1 font-bold text-[#5b4e80] underline underline-offset-2">Refund Policy</Link>.</span>
+      </label>
+      {paymentError && <p role="alert" className="mt-3 rounded-lg bg-rose-50 p-3 text-sm font-semibold text-rose-700">{paymentError}</p>}
+      <button type="submit" disabled={paying || localPreview}
+        className="mt-6 flex min-h-14 w-full items-center justify-center rounded-xl border border-[#e1ae29] bg-[#ffd34f] px-5 py-3 font-extrabold text-[#302a37] shadow-[0_8px_20px_rgba(187,136,35,0.20)] transition hover:-translate-y-0.5 hover:bg-[#ffdf78] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8b6aa3] disabled:cursor-not-allowed disabled:border-[#dcd9e1] disabled:bg-[#e9e6ed] disabled:text-[#777180] disabled:shadow-none">
+        {localPreview ? "Local preview — payment disabled" : paying ? "Opening secure checkout..." : `Pay ₹${(pricePaise / 100).toLocaleString("en-IN")}`}
+      </button>
+    </form>
+  );
 
-      <main className="mx-auto w-full max-w-5xl flex-1 px-5 py-10 sm:px-6 sm:py-14">
-        <Link
-          to="/tests"
-          className="inline-flex items-center gap-2 text-sm font-bold text-blue-700 hover:underline dark:text-blue-300">
-          <ArrowLeft size={17} />
-          Back to test series
-        </Link>
-
-        {loading ? (
-          <p role="status" className="mt-10">
-            Loading exam tier...
-          </p>
-        ) : error || !tier || !exam ? (
-          <div
-            role="alert"
-            className="mt-8 rounded-2xl border border-slate-200 bg-white p-7 dark:border-slate-700 dark:bg-slate-900">
-            <h1 className="text-2xl font-extrabold">Tier not available</h1>
-            <p className="mt-2 text-slate-600 dark:text-slate-300">
-              {error || "This exam tier is not listed yet."}
-            </p>
+  const checkoutContent = (
+    <div role={asDialog ? "dialog" : undefined} aria-modal={asDialog ? "true" : undefined}
+      aria-labelledby="tier-checkout-title"
+      className={"relative w-full max-w-[820px] overflow-y-auto rounded-[26px] border border-[#e9dfc9] border-t-4 border-t-[#f4c84a] bg-[#fffefb] text-[#302a37] shadow-[0_34px_90px_-18px_rgba(30,26,38,0.34)] " + (asDialog ? "max-h-[92dvh]" : "")}>
+      {asDialog && <button data-dialog-focus type="button" onClick={onClose} aria-label="Close payment details"
+        className="absolute right-5 top-5 z-10 rounded-full border border-[#e7e0d6] bg-white p-2 text-[#665e69] shadow-sm transition hover:bg-[#fff8e8] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500">
+        <X size={18} />
+      </button>}
+      <div className="grid md:grid-cols-[260px_minmax(0,1fr)]">
+        <aside className="flex flex-col bg-gradient-to-br from-[#ffe08a] via-[#f7e6cb] to-[#e9e3f1] px-6 py-6 md:min-h-[560px] md:p-8">
+          <div className="flex items-center gap-3">
+            <img src="/exambyte-logo.webp" alt="" className="h-11 w-11 rounded-full border border-[#e9be56] bg-[#ffcd38] object-cover" />
+            <span className="text-lg font-extrabold tracking-tight">ExamByte</span>
           </div>
-        ) : (
-          <>
-            <p className="mt-10 text-sm font-extrabold uppercase tracking-[0.18em] text-amber-600">
-              ExamByte test series
-            </p>
-            <h1 className="mt-3 text-3xl font-extrabold sm:text-5xl">
-              {exam.name} · {tier.name}
-            </h1>
-            <p className="mt-4 max-w-2xl text-slate-600 dark:text-slate-300">
-              Review access to this exam tier's paid mock tests. Free tests
-              require an account, but not a purchase.
-            </p>
-
-            <div className="mt-9 grid gap-6 lg:grid-cols-[1fr_320px]">
-              <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-700 dark:bg-slate-900 sm:p-8">
-                <div className="flex items-start gap-4">
-                  <span className="rounded-2xl bg-blue-50 p-3 text-blue-700 dark:bg-slate-800 dark:text-blue-300">
-                    <LockKeyhole size={25} />
-                  </span>
-                  <div>
-                    <h2 className="text-2xl font-extrabold">
-                      {tier.name} mock-test access
-                    </h2>
-                    <p className="mt-2 text-slate-600 dark:text-slate-300">
-                      One purchase covers the paid full-length and subject-wise
-                      tests in this tier as they become available.
-                    </p>
-                  </div>
-                </div>
-
-                {selectedTest && (
-                  <p className="mt-7 rounded-xl bg-slate-50 p-4 text-sm dark:bg-slate-800">
-                    You selected: <strong>{selectedTest}</strong>
-                  </p>
-                )}
-
-                <div className="mt-7 border-t border-slate-200 pt-6 dark:border-slate-700">
-                  <h3 className="font-bold">What this pass includes</h3>
-                  <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">
-                    All paid full-length and subject-wise tests in this tier as
-                    they become available. The free full-length mock stays free.
-                    Only tests marked ready can be started now. PDF purchases
-                    do not unlock tests. Each mock allows one attempt per account.
-                    This pass has no scheduled access expiry.
-                  </p>
-                </div>
-              </section>
-
-              <aside className="h-fit rounded-3xl border border-amber-200 bg-amber-50 p-6 text-slate-950 shadow-sm">
-                <div className="flex items-center gap-2 text-sm font-extrabold text-amber-900">
-                  <ShieldCheck size={19} />
-                  Signed-in account
-                </div>
-                <p className="mt-2 break-all text-sm text-slate-700">
-                  {user?.email || "Checking account..."}
-                </p>
-
-                <div
-                  role="status"
-                  className="mt-6 rounded-xl border border-amber-200 bg-white/75 p-4 text-sm leading-6 text-slate-700">
-                  <strong className="block text-slate-950">Tier access</strong>
-                  {accessMessage}
-                </div>
-                {hasAccess && (
-                  <Link to="/tests" className="mt-4 inline-flex font-bold text-blue-700 hover:underline">
-                    Return to your tests
-                  </Link>
-                )}
-
-                <div className="mt-6 border-t border-amber-200 pt-6">
-                  <p className="text-sm font-semibold text-slate-600">
-                    Package price
-                  </p>
-                  <p className="mt-1 text-xl font-extrabold">
-                    {pricePaise ? `₹${(pricePaise / 100).toLocaleString("en-IN")}` : "Not available yet"}
-                  </p>
-                </div>
-                {!hasAccess && !localPreview && pricePaise && checkoutEnabled && !accessError && (
-                  <form onSubmit={beginCheckout} className="mt-5 space-y-3">
-                    <label className="block text-sm font-semibold" htmlFor="tier-buyer-name">
-                      Full name
-                    </label>
-                    <input id="tier-buyer-name" autoComplete="name" value={fullName}
-                      onChange={(event) => setFullName(event.target.value)} required minLength={2}
-                      className="w-full rounded-xl border border-amber-200 bg-white px-3 py-2.5 text-slate-950" />
-                    <label className="block text-sm font-semibold" htmlFor="tier-buyer-mobile">
-                      Mobile number
-                    </label>
-                    <input id="tier-buyer-mobile" autoComplete="tel" inputMode="numeric" value={mobile}
-                      onChange={(event) => setMobile(event.target.value)} required pattern="[0-9]{10}"
-                      className="w-full rounded-xl border border-amber-200 bg-white px-3 py-2.5 text-slate-950" />
-                    <label className="flex items-start gap-2 text-xs leading-5">
-                      <input type="checkbox" checked={acceptedTerms}
-                        onChange={(event) => setAcceptedTerms(event.target.checked)} className="mt-1" />
-                      <span>I agree to the <Link to="/terms" className="underline">Terms</Link> and
-                        <Link to="/refund-policy" className="ml-1 underline">Refund Policy</Link>.</span>
-                    </label>
-                    {paymentError && <p role="alert" className="text-sm font-semibold text-rose-700">{paymentError}</p>}
-                    <button type="submit" disabled={paying}
-                      className="w-full rounded-xl bg-slate-950 px-5 py-3 font-bold text-white disabled:opacity-60">
-                      {paying ? "Opening secure checkout..." : `Pay ₹${(pricePaise / 100).toLocaleString("en-IN")}`}
-                    </button>
-                  </form>
-                )}
-                {!hasAccess && !checkoutEnabled && !localPreview && (
-                  <p className="mt-5 text-sm font-semibold text-amber-900">
-                    Secure checkout is not open yet. No payment is being collected.
-                  </p>
-                )}
-                {localPreview && <p className="mt-4 text-xs text-slate-600">Local preview only. No payment is collected here.</p>}
-              </aside>
+          <div className="mt-7 md:mt-14">
+            <h3 className="text-xl font-extrabold leading-tight tracking-tight">SSC CHSL Tier I + Tier II</h3>
+            <div className="mt-5 rounded-2xl border border-white/80 bg-white/75 p-4 shadow-[0_10px_24px_rgba(113,82,47,0.08)]">
+              <p className="text-xs font-bold uppercase tracking-wide text-[#725f4b]">Total</p>
+              <p className="mt-1 text-3xl font-extrabold">
+                {Number.isInteger(pricePaise) ? "₹" + (pricePaise / 100).toLocaleString("en-IN") : "—"}
+              </p>
             </div>
-          </>
-        )}
-      </main>
+          </div>
+          <p className="mt-6 text-xs leading-5 text-[#655966] md:mt-auto">
+            Tier II tests are not available yet.
+          </p>
+          <div className="hidden md:block"><PassArtwork /></div>
+        </aside>
+        <section className="px-6 pb-8 pt-8 sm:px-10 md:py-10">
+          {asDialog ? (
+            <button type="button" onClick={onBack} className="inline-flex items-center gap-1.5 text-xs font-bold text-[#665775] hover:underline">
+              <ArrowLeft size={15} /> Back to pass
+            </button>
+          ) : (
+            <Link to="/tests" className="inline-flex items-center gap-1.5 text-xs font-bold text-[#665775] hover:underline">
+              <ArrowLeft size={15} /> Back to tests
+            </Link>
+          )}
+          <h2 id="tier-checkout-title" className="mt-6 text-[29px] font-extrabold leading-tight tracking-tight sm:text-[36px]">Payment details</h2>
+          <div aria-hidden="true" className="mt-4 h-1.5 w-14 rounded-full bg-[#f2c64c]" />
+          {loading ? (
+            <p role="status" className="mt-6 text-sm text-[#656172]">Loading your pass...</p>
+          ) : error || !tier || !exam || !supportedTier ? (
+            <p role="alert" className="mt-6 rounded-xl bg-rose-50 p-4 text-sm text-rose-800">{error || "This SSC CHSL tier is not listed yet."}</p>
+          ) : (
+            <>
+              <div className="mt-5 flex flex-wrap items-center gap-1.5 text-xs text-[#686376]">
+                <ShieldCheck size={15} className="text-[#677c69]" /> Signed in as <span className="break-all font-bold text-[#363241]">{user?.email || "Not signed in"}</span>
+              </div>
+              {(checkingAccess || accessError || hasAccess) && (
+                <p role="status" className="mt-4 rounded-xl border border-[#e8e5ef] bg-[#faf9fd] p-3 text-xs leading-5 text-[#615b70]">{accessMessage}</p>
+              )}
+              {!user && <Link to={"/login?returnTo=" + encodeURIComponent("/tests/payment/" + tierId)}
+                className="mt-5 inline-flex w-full items-center justify-center rounded-xl bg-[#43344f] px-5 py-3 font-bold text-white">Sign in to continue</Link>}
+              {hasAccess && <Link to="/tests" className="mt-5 inline-flex font-bold text-[#5b4e80] hover:underline">Return to your tests</Link>}
+              {paymentForm}
+              {!hasAccess && !checkoutEnabled && !localPreview && !checkingAccess && !accessError && user && (
+                <p className="mt-5 rounded-xl border border-[#f1dfb7] bg-[#fff9eb] p-3 text-sm font-medium text-[#745b30]">Checkout is not open for this account yet. No payment is being collected.</p>
+              )}
+            </>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+  if (asDialog) return checkoutContent;
 
+  return (
+    <div className="flex min-h-screen flex-col bg-[#fbfaf8] text-[#282635] dark:bg-slate-950">
+      <Header />
+      <main className="mx-auto flex w-full max-w-3xl flex-1 items-start justify-center px-4 py-10 sm:py-14">
+        {checkoutContent}
+      </main>
       <Footer />
     </div>
   );

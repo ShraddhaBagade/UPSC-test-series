@@ -4,6 +4,7 @@ import {
   requireMethod,
   sendJson,
 } from "../serverless/examByteServer.js";
+import { CHSL_PASS_ORDER_TIER_ID, getTierProduct } from "../serverless/tierProduct.js";
 
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "private, no-store");
@@ -41,7 +42,13 @@ export default async function handler(req, res) {
       throw new HttpError(500, "Could not load exam tiers.");
     }
 
-    return sendJson(res, 200, { exams, tiers: tiers || [] });
+    return sendJson(res, 200, {
+      exams,
+      tiers: tiers || [],
+      chslPass: {
+        pricePaise: getTierProduct(CHSL_PASS_ORDER_TIER_ID)?.amountPaise ?? null,
+      },
+    });
   } catch (error) {
     console.error("Exam catalog failed:", error);
     return sendJson(res, error instanceof HttpError ? error.status : 500, {

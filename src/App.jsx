@@ -237,13 +237,14 @@ function TermsPage() {
         </p>
 
         <p className="mt-3">
-          The SSC CHSL Tier I pass covers paid full-length and sectional tests
-          in that tier as they become available. The free full-length mock does
-          not require a purchase. The pass has no scheduled access expiry. Each
-          mock allows one attempt per account; after the test ends, the account
-          can view its result and answer report. Planned test titles are not
-          immediately playable, and no release date is promised unless one is
-          expressly shown. This pass does not include Tier II or other exams.
+          The SSC CHSL pass covers paid full-length and sectional tests in
+          Tier I and Tier II as they become available. Tier II tests are not
+          available yet. The free full-length mock does not require a purchase.
+          The pass has no scheduled access expiry. Each mock allows one attempt
+          per account; after the test ends, the account can view its result and
+          answer report. Planned test titles are not immediately playable, and
+          no release date is promised unless one is expressly shown. This pass
+          does not include other exams or tiers.
         </p>
       </section>
 
@@ -381,9 +382,10 @@ function RefundPolicyPage() {
         <p className="mt-2 text-sm leading-6 text-slate-600">
           No physical products are shipped. A PDF purchase is delivered to the
           buyer’s library or by the stated method. A test-series pass grants
-          the purchasing account access to published paid tests in the named
-          tier. Tests marked planned are not playable until published. Please
-          review which tests are ready before paying.
+          the purchasing account access to published paid SSC CHSL Tier I and
+          Tier II tests as they become available. Tier II tests are not
+          available yet. Tests marked planned are not playable until published.
+          Please review which tests are ready before paying.
         </p>
       </section>
 
@@ -409,8 +411,9 @@ function RefundPolicyPage() {
             carefully before completing payment.
           </li>
           <li>
-            For a test-series pass, check the named tier, ready tests, planned
-            tests, one-attempt rule, and access terms before payment.
+            For the SSC CHSL pass, check Tier I and Tier II coverage, ready
+            tests, planned tests, the one-attempt rule, and access terms before
+            payment.
           </li>
         </ul>
       </section>
