@@ -630,19 +630,10 @@ export default function TestReport() {
                 <div className="pointer-events-none absolute -bottom-24 right-1/4 h-48 w-48 rounded-full bg-[#f9d4b2]/50 blur-3xl" />
                 <div className="relative grid items-center gap-7 sm:grid-cols-[1fr_auto]">
                   <div>
-                    <p className="inline-flex rounded-full border border-amber-300 bg-white/70 px-3 py-1 text-xs font-bold uppercase tracking-[0.2em] text-amber-900">
-                      ExamByte · Performance report
-                    </p>
                     <h1 className="mt-5 max-w-2xl text-2xl font-extrabold leading-tight tracking-tight sm:text-4xl">
                       {report.title}
                     </h1>
-                    <p className="mt-3 text-sm text-slate-700">
-                      Completed attempt{" "}
-                      <span className="mx-2 text-amber-700">•</span>{" "}
-                      {report.total} questions{" "}
-                      <span className="mx-2 text-amber-700">•</span> Personal
-                      answer key
-                    </p>
+
                     <div className="mt-5 flex flex-wrap gap-2 text-xs font-bold">
                       <span className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-emerald-900">
                         {report.correct} correct
@@ -664,9 +655,6 @@ export default function TestReport() {
                       <span className="ml-1 text-xl font-medium text-slate-600">
                         / {report.maximumScore}
                       </span>
-                    </p>
-                    <p className="mt-1 text-xs text-slate-600">
-                      Includes negative marking
                     </p>
                   </div>
                 </div>
@@ -720,15 +708,8 @@ export default function TestReport() {
                     />
                   </div>
                   <div className="rounded-3xl border border-slate-200 bg-gradient-to-br from-white via-white to-emerald-50 p-6 shadow-sm sm:p-8">
-                    <p className="text-xs font-bold uppercase tracking-[0.2em] text-amber-700">
-                      At a glance
-                    </p>
-                    <h2 className="mt-2 text-xl font-extrabold">
-                      Question breakdown
-                    </h2>
-                    <p className="mt-1 text-sm text-slate-500">
-                      Based on your saved answers, not estimated activity.
-                    </p>
+                    <h2 className="mt-2 text-xl font-extrabold">Analytics</h2>
+
                     <div className="mt-6">
                       <ResultPie data={report} />
                     </div>
@@ -904,11 +885,9 @@ export default function TestReport() {
                   className="mt-7 overflow-hidden rounded-3xl border border-amber-200 bg-white shadow-sm">
                   <div className="grid gap-8 p-6 sm:grid-cols-[1fr_auto] sm:p-9">
                     <div>
-                      <p className="text-xs font-bold uppercase tracking-[0.2em] text-amber-700">
-                        Keep a copy
-                      </p>
+                      
                       <h2 className="mt-2 text-2xl font-extrabold">
-                        Your personal answer report
+                        Your Answer report PDF
                       </h2>
                       <p className="mt-3 max-w-2xl text-slate-600">
                         Includes your score, section analysis, all{" "}

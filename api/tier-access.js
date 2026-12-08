@@ -5,7 +5,7 @@ import {
   requireUser,
   sendJson,
 } from "../serverless/examByteServer.js";
-import { getTierProduct, isTierCheckoutEnabled } from "../serverless/tierProduct.js";
+import { getTierProduct, isTierCheckoutEnabledForUser } from "../serverless/tierProduct.js";
 
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "private, no-store");
@@ -47,7 +47,7 @@ export default async function handler(req, res) {
       tierId,
       hasAccess: Boolean(order),
       pricePaise: getTierProduct(tierId)?.amountPaise ?? null,
-      checkoutEnabled: isTierCheckoutEnabled(),
+      checkoutEnabled: isTierCheckoutEnabledForUser(user.email),
     });
   } catch (error) {
     console.error("Checking tier access failed:", error);

@@ -8,7 +8,12 @@ export function getTierProduct(tierId) {
   return products.get(tierId) || null;
 }
 
-// A deliberate launch switch. Absent/false means no new test purchases.
-export function isTierCheckoutEnabled() {
-  return process.env.EXAMBYTE_TIER_CHECKOUT_ENABLED === "true";
+// Temporary sandbox guard. Both settings are required; missing values fail closed.
+// Remove this account allowlist only after the paid flow is tested for launch.
+export function isTierCheckoutEnabledForUser(email) {
+  const allowedEmail = process.env.EXAMBYTE_TIER_TEST_EMAIL?.trim().toLowerCase();
+  return process.env.EXAMBYTE_TIER_CHECKOUT_ENABLED === "true" &&
+    Boolean(allowedEmail) &&
+    typeof email === "string" &&
+    email.trim().toLowerCase() === allowedEmail;
 }

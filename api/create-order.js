@@ -11,14 +11,16 @@ import {
   sendJson,
   validateCustomer,
 } from "../serverless/examByteServer.js";
-import { getTierProduct, isTierCheckoutEnabled } from "../serverless/tierProduct.js";
+import { getTierProduct, isTierCheckoutEnabledForUser } from "../serverless/tierProduct.js";
 
 async function createTierOrder(req, res) {
   const user = await requireUser(req);
   const tierId = req.body?.tierId;
   const product = getTierProduct(tierId);
   if (!product) throw new HttpError(400, "This test-series pass is not for sale yet.");
-  if (!isTierCheckoutEnabled()) throw new HttpError(503, "Test-series checkout is not open yet.");
+  if (!isTierCheckoutEnabledForUser(user.email)) {
+    throw new HttpError(503, "Test-series checkout is not open yet.");
+  }
 
   const customer = validateCustomer(req.body?.customer);
   if (customer.email !== user.email?.toLowerCase()) {
