@@ -18,7 +18,7 @@ async function createTierOrder(req, res) {
   const tierId = req.body?.tierId;
   const product = getTierProduct(tierId);
   if (!product) throw new HttpError(400, "This test-series pass is not for sale yet.");
-  if (!isTierCheckoutEnabledForUser(user.email)) {
+  if (!isTierCheckoutEnabledForUser(user.id)) {
     throw new HttpError(503, "Test-series checkout is not open yet.");
   }
 

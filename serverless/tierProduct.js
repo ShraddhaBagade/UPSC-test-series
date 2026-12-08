@@ -10,10 +10,10 @@ export function getTierProduct(tierId) {
 
 // Temporary sandbox guard. Both settings are required; missing values fail closed.
 // Remove this account allowlist only after the paid flow is tested for launch.
-export function isTierCheckoutEnabledForUser(email) {
-  const allowedEmail = process.env.EXAMBYTE_TIER_TEST_EMAIL?.trim().toLowerCase();
+export function isTierCheckoutEnabledForUser(userId) {
+  const allowedUserId = process.env.EXAMBYTE_TIER_TEST_USER_ID?.trim().toLowerCase();
   return process.env.EXAMBYTE_TIER_CHECKOUT_ENABLED === "true" &&
-    Boolean(allowedEmail) &&
-    typeof email === "string" &&
-    email.trim().toLowerCase() === allowedEmail;
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(allowedUserId || "") &&
+    typeof userId === "string" &&
+    userId.toLowerCase() === allowedUserId;
 }

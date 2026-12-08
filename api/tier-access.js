@@ -47,7 +47,7 @@ export default async function handler(req, res) {
       tierId,
       hasAccess: Boolean(order),
       pricePaise: getTierProduct(tierId)?.amountPaise ?? null,
-      checkoutEnabled: isTierCheckoutEnabledForUser(user.email),
+      checkoutEnabled: isTierCheckoutEnabledForUser(user.id),
     });
   } catch (error) {
     console.error("Checking tier access failed:", error);
