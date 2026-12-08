@@ -194,7 +194,9 @@ export const getActiveSection = handler("POST", async (req, res, user, supabase)
 
 export const submitTest = handler("POST", async (req, res, user, supabase) => {
   const attempt = await ownedAttempt(supabase, user.id, req.body?.attemptId);
-  const definition = await loadTestDefinition(supabase, attempt.test_id);
+  // A student can still reopen a completed report if this test is later unpublished.
+  // Ownership and database-enforced expiry are checked before answers are returned.
+  const definition = await loadTestDefinition(supabase, attempt.test_id, { allowUnpublished: true });
   // The database clock decides expiry and atomically freezes answers.
   const { data: finished, error } = await supabase.rpc("exambyte_finish_test_attempt_v2", {
     p_attempt_id: attempt.id,

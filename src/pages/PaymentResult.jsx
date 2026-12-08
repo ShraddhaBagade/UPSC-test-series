@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
+import { authFetch } from "../lib/authFetch";
 
 const statusStyles = {
   paid: {
@@ -44,8 +45,10 @@ const statusStyles = {
 export default function PaymentResult() {
   const [searchParams] = useSearchParams();
   const orderId = searchParams.get("cashfree_order_id") || "";
+  const isTierPurchase = searchParams.get("kind") === "test_tier";
   const [status, setStatus] = useState("checking");
   const [title, setTitle] = useState("");
+  const [tierId, setTierId] = useState("");
   const [error, setError] = useState("");
 
   async function checkPayment() {
@@ -59,10 +62,11 @@ export default function PaymentResult() {
     setError("");
 
     try {
-      const response = await fetch(
-        `/api/payment-status?order_id=${encodeURIComponent(orderId)}`,
-        { cache: "no-store" },
-      );
+      const url = `/api/payment-status?order_id=${encodeURIComponent(orderId)}` +
+        (isTierPurchase ? "&kind=test_tier" : "");
+      const response = isTierPurchase
+        ? await authFetch(url, { cache: "no-store" })
+        : await fetch(url, { cache: "no-store" });
 
       const result = await response.json();
 
@@ -71,6 +75,7 @@ export default function PaymentResult() {
       }
 
       setTitle(result.title || "");
+      setTierId(result.tierId || "");
       setStatus(["paid", "pending", "failed"].includes(result.status)
         ? result.status
         : "error");
@@ -86,7 +91,7 @@ export default function PaymentResult() {
 
   useEffect(() => {
     checkPayment();
-  }, [orderId]);
+  }, [orderId, isTierPurchase]);
 
   const details = statusStyles[status];
 
@@ -118,7 +123,11 @@ export default function PaymentResult() {
               </h1>
 
               <p className="mt-3 text-slate-600 dark:text-slate-300">
-                {details.description}
+                {isTierPurchase && status === "paid"
+                  ? "Your payment has been verified. Your SSC CHSL Tier I paid tests are now unlocked."
+                  : isTierPurchase && status === "failed"
+                    ? "The test-series pass was not unlocked. Check again before attempting another payment."
+                    : details.description}
               </p>
 
               {title ? (
@@ -142,16 +151,16 @@ export default function PaymentResult() {
               {status === "paid" ? (
                 <div className="mt-7 space-y-3">
                   <Link
-                    to="/my-purchases"
+                    to={isTierPurchase ? "/tests" : "/my-purchases"}
                     className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 py-3.5 font-extrabold text-white transition hover:bg-emerald-700">
                     <ShieldCheck size={19} />
-                    Open My Study Notes
+                    {isTierPurchase ? "Open Test Series" : "Open My Study Notes"}
                   </Link>
 
-                  <p className="text-xs leading-5 text-slate-500 dark:text-slate-400">
+                  {!isTierPurchase && <p className="text-xs leading-5 text-slate-500 dark:text-slate-400">
                     Bought as a guest? Sign in or register using the same email
                     used during checkout to access your library.
-                  </p>
+                  </p>}
                 </div>
               ) : (
                 <div className="mt-7 grid gap-3 sm:grid-cols-2">
@@ -164,9 +173,9 @@ export default function PaymentResult() {
                   </button>
 
                   <Link
-                    to="/"
+                    to={isTierPurchase && tierId ? `/tests/payment/${tierId}` : "/"}
                     className="inline-flex items-center justify-center rounded-xl bg-amber-400 px-5 py-3 font-extrabold text-slate-950 transition hover:bg-amber-300">
-                    Return to ExamByte
+                    {isTierPurchase && tierId ? "Return to test-series pass" : "Return to ExamByte"}
                   </Link>
                 </div>
               )}

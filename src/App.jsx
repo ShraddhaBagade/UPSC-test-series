@@ -156,9 +156,9 @@ function TermsPage() {
         </h2>
 
         <p className="mt-3">
-          ExamByte provides digital General Awareness revision PDFs for personal
-          study and revision. Our material is designed to support organised
-          learning, active recall, self-testing, and faster revision.
+          ExamByte provides digital revision PDFs and online practice tests for
+          personal study. These resources support revision, self-testing, and
+          exam preparation.
         </p>
       </section>
 
@@ -181,16 +181,19 @@ function TermsPage() {
 
         <ul className="mt-3 list-disc space-y-2 pl-5 text-slate-600">
           <li>
-            ExamByte products are digital PDFs. No physical product is shipped.
+            ExamByte offers digital PDFs and online test-series access. No
+            physical product is shipped.
           </li>
           <li>
-            Product descriptions, included subjects, bundle choices, and prices
-            are displayed on the website before payment.
+            Product descriptions, included subjects or tests, current
+            availability, and prices are displayed before payment. A planned
+            test title is not available to attempt until it is marked ready.
           </li>
           <li>All prices are shown in Indian Rupees (₹ / INR).</li>
           <li>
-            We may update product information, subjects, prices, or offers when
-            needed. Changes will not affect an already completed order.
+            We may update prices or offers for future orders. The price and
+            access terms accepted for an already completed order will not be
+            changed merely because a later price or offer changes.
           </li>
         </ul>
       </section>
@@ -213,8 +216,8 @@ function TermsPage() {
             will not be fulfilled until the payment status is confirmed.
           </li>
           <li>
-            Please check all bundle selections, product choices, and email
-            details before completing payment.
+            Please check the product, included access, price, account email,
+            and any bundle selections before completing payment.
           </li>
         </ul>
       </section>
@@ -225,10 +228,22 @@ function TermsPage() {
         </h2>
 
         <p className="mt-3">
-          After successful payment, the purchased PDF may be delivered by email,
-          made available in the buyer’s ExamByte library, or provided through
-          another stated delivery method. Delivery timing and access details
-          will be shown during or after checkout.
+          After successful payment, a purchased PDF may be delivered by email
+          or made available in the buyer’s library. A test-series pass is tied
+          to the signed-in account used at checkout; it does not unlock PDF
+          purchases. Tests can be opened once they are published for that tier.
+          If a verified payment does not grant the stated access, contact us
+          with the order reference so we can investigate.
+        </p>
+
+        <p className="mt-3">
+          The SSC CHSL Tier I pass covers paid full-length and sectional tests
+          in that tier as they become available. The free full-length mock does
+          not require a purchase. The pass has no scheduled access expiry. Each
+          mock allows one attempt per account; after the test ends, the account
+          can view its result and answer report. Planned test titles are not
+          immediately playable, and no release date is promised unless one is
+          expressly shown. This pass does not include Tier II or other exams.
         </p>
       </section>
 
@@ -238,21 +253,21 @@ function TermsPage() {
         </h2>
 
         <p className="mt-3">
-          When you purchase an ExamByte PDF, you receive a limited,
-          non-transferable licence to use that material for your own personal
-          study and revision.
+          A purchase grants the named account a personal, non-transferable
+          right to use the purchased PDFs or test-series access for study.
         </p>
 
         <ul className="mt-3 list-disc space-y-2 pl-5 text-slate-600">
           <li>
-            Do not share the PDF with friends, groups, or coaching classes.
+            Do not share PDFs, test questions, answer reports, or account access
+            with friends, groups, or coaching classes.
           </li>
           <li>
-            Do not upload it to Telegram, Google Drive, websites, or social
-            media.
+            Do not upload these materials to Telegram, Google Drive, websites,
+            or social media.
           </li>
           <li>
-            Do not copy, reproduce, modify, resell, rent, or redistribute it.
+            Do not copy, reproduce, modify, resell, rent, or redistribute them.
           </li>
           <li>
             Do not remove watermarks, copyright notices, or ExamByte branding.
@@ -267,10 +282,10 @@ function TermsPage() {
         </h2>
 
         <p className="mt-3">
-          All ExamByte PDFs, content, branding, graphics, text, layouts, and
-          website materials are owned by ExamByte or used with permission.
-          Purchase of a PDF does not transfer ownership or copyright to the
-          buyer.
+          ExamByte PDFs, test questions, explanations, branding, graphics,
+          text, layouts, and website materials are owned by ExamByte or used
+          with permission. A purchase does not transfer ownership or copyright
+          to the buyer.
         </p>
       </section>
 
@@ -280,10 +295,10 @@ function TermsPage() {
         </h2>
 
         <p className="mt-3">
-          ExamByte material is intended as a revision resource only. We do not
-          guarantee any exam score, rank, selection, result, job offer, or
-          outcome. Individual results depend on many factors, including the
-          learner’s preparation, practice, and exam performance.
+          ExamByte PDFs and tests are study resources. We do not guarantee any
+          exam score, rank, selection, result, job offer, or outcome. Individual
+          results depend on many factors, including the learner’s preparation,
+          practice, and exam performance.
         </p>
       </section>
 
@@ -294,10 +309,8 @@ function TermsPage() {
 
         <p className="mt-3">
           Refund and cancellation requests are handled according to our Refunds
-          & Cancellations Policy. Because these are digital products, orders are
-          generally not eligible for cancellation or refund after delivery,
-          access, or download, except in the situations explained in that
-          policy.
+          & Cancellations Policy and applicable law. Please read the sections
+          for PDFs and online test-series access before paying.
         </p>
       </section>
 
@@ -356,19 +369,21 @@ function RefundPolicyPage() {
   return (
     <LegalPage title="Refunds & Cancellations">
       <p className="max-w-3xl text-lg leading-8">
-        ExamByte provides digital Government Exam revision PDFs. Please read
-        this policy before placing an order.
+        ExamByte provides digital revision PDFs and online practice-test access.
+        Please read this policy before placing an order.
       </p>
 
       <section className="rounded-2xl border border-blue-100 bg-blue-50 p-5">
         <h2 className="text-lg font-extrabold text-slate-900">
-          Digital product policy
+          PDFs and test-series passes
         </h2>
 
         <p className="mt-2 text-sm leading-6 text-slate-600">
-          ExamByte sells digital educational PDFs only. No physical products are
-          shipped. Once a purchased PDF has been delivered, added to the buyer’s
-          library, or downloaded, it normally cannot be cancelled or refunded.
+          No physical products are shipped. A PDF purchase is delivered to the
+          buyer’s library or by the stated method. A test-series pass grants
+          the purchasing account access to published paid tests in the named
+          tier. Tests marked planned are not playable until published. Please
+          review which tests are ready before paying.
         </p>
       </section>
 
@@ -385,12 +400,17 @@ function RefundPolicyPage() {
             possible.
           </li>
           <li>
-            Once digital content is delivered, accessible, or downloaded,
-            cancellation is generally not possible.
+            Once a PDF has been delivered or a test-series pass has been
+            activated, contact us to request a review rather than assuming
+            access can be cancelled automatically.
           </li>
           <li>
             For 3-PDF and 5-PDF bundles, please check your chosen subjects
             carefully before completing payment.
+          </li>
+          <li>
+            For a test-series pass, check the named tier, ready tests, planned
+            tests, one-attempt rule, and access terms before payment.
           </li>
         </ul>
       </section>
@@ -420,6 +440,18 @@ function RefundPolicyPage() {
           </li>
           <li>A bundle did not include the selected number of PDF subjects.</li>
           <li>
+            A verified test-series payment did not grant the purchasing account
+            access, and we cannot resolve the access problem promptly.
+          </li>
+          <li>
+            A paid test was materially different from its description, or a
+            significant technical fault prevented use and could not be fixed.
+          </li>
+          <li>
+            We cannot provide a paid test or other access we expressly promised
+            at purchase. We will review an appropriate remedy or refund.
+          </li>
+          <li>
             A duplicate order was created because of a technical or payment
             gateway issue.
           </li>
@@ -438,6 +470,10 @@ function RefundPolicyPage() {
         <ul className="mt-3 list-disc space-y-2 pl-5 text-slate-600">
           <li>Change of mind after the PDF has been delivered or accessed.</li>
           <li>Not using the PDF after purchase.</li>
+          <li>
+            Choosing not to start an available paid mock after the pass was
+            correctly activated, by itself.
+          </li>
           <li>
             Expecting a particular exam score, rank, selection, or result.
           </li>
@@ -471,10 +507,12 @@ function RefundPolicyPage() {
         </h2>
 
         <p className="mt-2 text-sm leading-6 text-slate-600">
-          Contact ExamByte within 7 days of payment through Instagram or email.
+          For prompt help, contact ExamByte as soon as possible, preferably
+          within 7 days of noticing a problem, through Instagram or email.
+          Later requests and any rights under applicable law are not excluded.
           Please include your full name, order email, order ID if available,
           payment reference / UTR, payment date, amount, and a short description
-          of the issue.
+          of the issue. Do not send sensitive payment credentials.
         </p>
 
         <p className="mt-3 text-sm font-semibold leading-6 text-slate-700">
@@ -518,7 +556,7 @@ function PrivacyPolicyPage() {
         it.
       </p>
 
-      <p className="text-sm text-slate-500">Last updated: 27 October 2026</p>
+      <p className="text-sm text-slate-500">Last updated: 8 December 2026</p>
 
       <section>
         <h2 className="text-xl font-extrabold text-slate-900">
@@ -531,8 +569,12 @@ function PrivacyPolicyPage() {
             place an order.
           </li>
           <li>
-            Order details, including purchased PDFs and selected bundle
-            subjects.
+            Order details, including purchased PDFs, selected bundle subjects,
+            and test-series passes.
+          </li>
+          <li>
+            Practice-test attempts, marked answers, timing, scores, and answer
+            reports associated with your account.
           </li>
           <li>
             Payment status, payment reference, transaction ID, or UTR where
@@ -568,12 +610,17 @@ function PrivacyPolicyPage() {
 
         <ul className="mt-3 list-disc space-y-2 pl-5 text-slate-600">
           <li>To process payments and confirm orders.</li>
-          <li>To provide access to purchased digital PDFs.</li>
+          <li>To provide access to purchased PDFs and paid practice tests.</li>
+          <li>To save test progress and show scores, explanations, and reports.</li>
 
           <li>
             To create a personalised watermark on purchased PDFs containing your
             name, email address, mobile number, and order ID to help prevent
             unauthorised sharing, copying, or resale.
+          </li>
+          <li>
+            To identify a personal test answer report using the student’s name
+            and email address.
           </li>
 
           <li>

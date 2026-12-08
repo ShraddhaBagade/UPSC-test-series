@@ -36,7 +36,7 @@ export async function requireTierAccess(supabase, test, userId) {
   if (!data) throw new HttpError(403, "Purchase this exam tier to open its paid tests.");
 }
 
-export async function loadTestDefinition(supabase, testId) {
+export async function loadTestDefinition(supabase, testId, { allowUnpublished = false } = {}) {
   const { data: test, error: testError } = await supabase
     .from("exambyte_tests")
     .select("id,title,exam,tier_id,test_type,subject,duration_minutes,expected_question_count,access_type,marks_per_correct,deduction_per_wrong,is_published")
@@ -44,7 +44,9 @@ export async function loadTestDefinition(supabase, testId) {
     .maybeSingle();
 
   if (testError) throw new HttpError(500, "Could not load this test.");
-  if (!test?.is_published) throw new HttpError(404, "This test is not available yet.");
+  if (!test || (!test.is_published && !allowUnpublished)) {
+    throw new HttpError(404, "This test is not available yet.");
+  }
   if (!test.tier_id || !["full", "subject"].includes(test.test_type)) {
     throw new HttpError(503, "Test rules are not configured.");
   }

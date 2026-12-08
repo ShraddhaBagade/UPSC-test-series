@@ -9,6 +9,17 @@ import { LOCAL_CATALOG } from "./FreeTests";
 
 const localPreview = import.meta.env.DEV;
 
+function loadCashfree() {
+  if (typeof window.Cashfree === "function") return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = "https://sdk.cashfree.com/js/v3/cashfree.js";
+    script.onload = resolve;
+    script.onerror = () => reject(new Error("Could not load secure checkout. Please try again."));
+    document.body.appendChild(script);
+  });
+}
+
 export default function TierPayment() {
   const { tierId } = useParams();
   const location = useLocation();
@@ -21,6 +32,13 @@ export default function TierPayment() {
   const [checkingAccess, setCheckingAccess] = useState(!localPreview);
   const [hasAccess, setHasAccess] = useState(null);
   const [accessError, setAccessError] = useState("");
+  const [pricePaise, setPricePaise] = useState(null);
+  const [checkoutEnabled, setCheckoutEnabled] = useState(false);
+  const [fullName, setFullName] = useState("");
+  const [mobile, setMobile] = useState("");
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
+  const [paying, setPaying] = useState(false);
+  const [paymentError, setPaymentError] = useState("");
 
   useEffect(() => {
     if (localPreview) return undefined;
@@ -70,6 +88,8 @@ export default function TierPayment() {
     const controller = new AbortController();
     setCheckingAccess(true);
     setHasAccess(null);
+    setPricePaise(null);
+    setCheckoutEnabled(false);
     setAccessError("");
 
     async function checkAccess() {
@@ -88,7 +108,11 @@ export default function TierPayment() {
           throw new Error(data.error || "Could not verify tier access.");
         }
 
-        if (!controller.signal.aborted) setHasAccess(data.hasAccess);
+        if (!controller.signal.aborted) {
+          setHasAccess(data.hasAccess);
+          setPricePaise(Number.isInteger(data.pricePaise) ? data.pricePaise : null);
+          setCheckoutEnabled(data.checkoutEnabled === true);
+        }
       } catch (checkError) {
         if (!controller.signal.aborted) {
           setAccessError(checkError.message || "Could not verify tier access.");
@@ -106,6 +130,47 @@ export default function TierPayment() {
   const exam = catalog?.exams.find((item) => item.id === tier?.exam_id);
   const selectedTest = location.state?.testTitle;
 
+  async function beginCheckout(event) {
+    event.preventDefault();
+    setPaymentError("");
+    if (!checkoutEnabled || !Number.isInteger(pricePaise) || pricePaise <= 0 || !user?.email) {
+      setPaymentError("This test-series pass is not ready for checkout yet.");
+      return;
+    }
+    if (fullName.trim().length < 2 || !/^\d{10}$/.test(mobile.trim())) {
+      setPaymentError("Enter your full name and a 10-digit mobile number.");
+      return;
+    }
+    if (!acceptedTerms) {
+      setPaymentError("Please accept the Terms and Refund Policy first.");
+      return;
+    }
+    setPaying(true);
+    try {
+      const response = await authFetch("/api/create-order", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          type: "test_tier", tierId,
+          customer: { fullName: fullName.trim(), mobile: mobile.trim(), email: user.email },
+        }),
+      });
+      const order = await response.json();
+      if (!response.ok || !order.paymentSessionId || !["sandbox", "production"].includes(order.cashfreeMode)) {
+        throw new Error(order.error || "Could not start secure checkout.");
+      }
+      await loadCashfree();
+      await window.Cashfree({ mode: order.cashfreeMode }).checkout({
+        paymentSessionId: order.paymentSessionId,
+        redirectTarget: "_self",
+      });
+      setPaying(false);
+    } catch (error) {
+      setPaymentError(error instanceof Error ? error.message : "Could not start checkout.");
+      setPaying(false);
+    }
+  }
+
   let accessMessage;
   if (localPreview) {
     accessMessage =
@@ -119,7 +184,7 @@ export default function TierPayment() {
       "A verified tier purchase is recorded. Published tests for this tier can be opened from the test catalog; unpublished tests remain unavailable.";
   } else {
     accessMessage =
-      "No verified purchase is recorded for this tier. Checkout is not available yet.";
+      "No purchase is recorded yet. One pass unlocks the paid full-length and sectional tests in this tier as they become available.";
   }
 
   return (
@@ -171,8 +236,8 @@ export default function TierPayment() {
                       {tier.name} mock-test access
                     </h2>
                     <p className="mt-2 text-slate-600 dark:text-slate-300">
-                      One tier-level purchase is planned to cover its paid
-                      full-length and subject-wise tests.
+                      One purchase covers the paid full-length and subject-wise
+                      tests in this tier as they become available.
                     </p>
                   </div>
                 </div>
@@ -184,11 +249,13 @@ export default function TierPayment() {
                 )}
 
                 <div className="mt-7 border-t border-slate-200 pt-6 dark:border-slate-700">
-                  <h3 className="font-bold">Before payment opens</h3>
+                  <h3 className="font-bold">What this pass includes</h3>
                   <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">
-                    We will show the final price and included tests here. Access
-                    will be recorded only after our server verifies payment. PDF
-                    purchases do not unlock mock tests.
+                    All paid full-length and subject-wise tests in this tier as
+                    they become available. The free full-length mock stays free.
+                    Only tests marked ready can be started now. PDF purchases
+                    do not unlock tests. Each mock allows one attempt per account.
+                    This pass has no scheduled access expiry.
                   </p>
                 </div>
               </section>
@@ -218,18 +285,43 @@ export default function TierPayment() {
                   <p className="text-sm font-semibold text-slate-600">
                     Package price
                   </p>
-                  <p className="mt-1 text-xl font-extrabold">Not set yet</p>
+                  <p className="mt-1 text-xl font-extrabold">
+                    {pricePaise ? `₹${(pricePaise / 100).toLocaleString("en-IN")}` : "Not available yet"}
+                  </p>
                 </div>
-
-                <button
-                  type="button"
-                  disabled
-                  className="mt-6 w-full cursor-not-allowed rounded-xl bg-slate-300 px-5 py-3 font-bold text-slate-600">
-                  Checkout not available yet
-                </button>
-                <p className="mt-3 text-xs leading-5 text-slate-600">
-                  No payment is being collected on this page.
-                </p>
+                {!hasAccess && !localPreview && pricePaise && checkoutEnabled && !accessError && (
+                  <form onSubmit={beginCheckout} className="mt-5 space-y-3">
+                    <label className="block text-sm font-semibold" htmlFor="tier-buyer-name">
+                      Full name
+                    </label>
+                    <input id="tier-buyer-name" autoComplete="name" value={fullName}
+                      onChange={(event) => setFullName(event.target.value)} required minLength={2}
+                      className="w-full rounded-xl border border-amber-200 bg-white px-3 py-2.5 text-slate-950" />
+                    <label className="block text-sm font-semibold" htmlFor="tier-buyer-mobile">
+                      Mobile number
+                    </label>
+                    <input id="tier-buyer-mobile" autoComplete="tel" inputMode="numeric" value={mobile}
+                      onChange={(event) => setMobile(event.target.value)} required pattern="[0-9]{10}"
+                      className="w-full rounded-xl border border-amber-200 bg-white px-3 py-2.5 text-slate-950" />
+                    <label className="flex items-start gap-2 text-xs leading-5">
+                      <input type="checkbox" checked={acceptedTerms}
+                        onChange={(event) => setAcceptedTerms(event.target.checked)} className="mt-1" />
+                      <span>I agree to the <Link to="/terms" className="underline">Terms</Link> and
+                        <Link to="/refund-policy" className="ml-1 underline">Refund Policy</Link>.</span>
+                    </label>
+                    {paymentError && <p role="alert" className="text-sm font-semibold text-rose-700">{paymentError}</p>}
+                    <button type="submit" disabled={paying}
+                      className="w-full rounded-xl bg-slate-950 px-5 py-3 font-bold text-white disabled:opacity-60">
+                      {paying ? "Opening secure checkout..." : `Pay ₹${(pricePaise / 100).toLocaleString("en-IN")}`}
+                    </button>
+                  </form>
+                )}
+                {!hasAccess && !checkoutEnabled && !localPreview && (
+                  <p className="mt-5 text-sm font-semibold text-amber-900">
+                    Secure checkout is not open yet. No payment is being collected.
+                  </p>
+                )}
+                {localPreview && <p className="mt-4 text-xs text-slate-600">Local preview only. No payment is collected here.</p>}
               </aside>
             </div>
           </>

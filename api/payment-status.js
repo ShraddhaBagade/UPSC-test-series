@@ -3,8 +3,11 @@ import {
   cashfreeRequest,
   getSupabaseAdmin,
   requireMethod,
+  requireUser,
   sendJson,
 } from "../serverless/examByteServer.js";
+import { getTierProduct } from "../serverless/tierProduct.js";
+import { verifyAndFulfillTierOrder } from "../serverless/tierPayment.js";
 
 function getPaymentList(response) {
   if (Array.isArray(response)) return response;
@@ -68,6 +71,25 @@ export default async function handler(req, res) {
     }
 
     const supabase = getSupabaseAdmin();
+
+    if (req.query?.kind === "test_tier") {
+      const user = await requireUser(req);
+      const { data: order, error: tierError } = await supabase
+        .from("exambyte_tier_orders")
+        .select("id,cashfree_order_id,user_id,tier_id,amount_paise,currency,status,paid_at")
+        .eq("cashfree_order_id", orderId)
+        .eq("user_id", user.id)
+        .maybeSingle();
+      if (tierError) throw new HttpError(500, "Could not check your test-series order.");
+      if (!order) throw new HttpError(404, "This test-series payment was not found for your account.");
+      const status = await verifyAndFulfillTierOrder(supabase, order);
+      return sendJson(res, 200, {
+        status,
+        orderId,
+        tierId: order.tier_id,
+        title: getTierProduct(order.tier_id)?.title || "Test-series pass",
+      });
+    }
 
     const { data: order, error: orderError } = await supabase
       .from("exambyte_orders")

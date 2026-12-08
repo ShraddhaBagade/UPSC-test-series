@@ -8,6 +8,7 @@ import {
   verifyCashfreeWebhook,
 } from "../serverless/examByteServer.js";
 import { sendOrderReceipt } from "../serverless/receiptEmail.js";
+import { verifyAndFulfillTierOrder } from "../serverless/tierPayment.js";
 
 export const config = {
   api: {
@@ -40,8 +41,17 @@ export default async function handler(req, res) {
       .eq("cashfree_order_id", cashfreeOrderId)
       .maybeSingle();
 
-    if (orderError || !order) {
-      return sendJson(res, 200, { received: true, ignored: true });
+    if (orderError) throw new HttpError(500, "Could not check the order.");
+    if (!order) {
+      const { data: tierOrder, error: tierError } = await supabase
+        .from("exambyte_tier_orders")
+        .select("id,cashfree_order_id,user_id,tier_id,amount_paise,currency,status,paid_at")
+        .eq("cashfree_order_id", cashfreeOrderId)
+        .maybeSingle();
+      if (tierError) throw new HttpError(500, "Could not check the test-series order.");
+      if (!tierOrder) return sendJson(res, 200, { received: true, ignored: true });
+      const status = await verifyAndFulfillTierOrder(supabase, tierOrder);
+      return sendJson(res, 200, { received: true, [status]: true });
     }
 
     /*
