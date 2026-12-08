@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, Navigate, useParams } from "react-router-dom";
 import { authFetch } from "../lib/authFetch";
 import { useAuth } from "../lib/AuthContext";
 import Header from "../components/Header";
@@ -304,11 +304,14 @@ export default function FreeTestAttempt() {
         let restored = null;
 
         // Ask the server even when this browser has no saved attempt ID.
-        const resumeResponse = await authFetch("/api/test?action=resume-free-test", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ testId: loaded.id }),
-        });
+        const resumeResponse = await authFetch(
+          "/api/test?action=resume-free-test",
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ testId: loaded.id }),
+          },
+        );
 
         // 404 means this student has not started this test.
         if (resumeResponse.status !== 404) {
@@ -341,11 +344,14 @@ export default function FreeTestAttempt() {
           let result = null;
 
           if (submittedAt) {
-            const resultResponse = await authFetch("/api/test?action=submit-free-test", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ attemptId: resumed.attemptId }),
-            });
+            const resultResponse = await authFetch(
+              "/api/test?action=submit-free-test",
+              {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ attemptId: resumed.attemptId }),
+              },
+            );
             const resultData = await resultResponse.json();
 
             if (!resultResponse.ok) {
@@ -589,11 +595,14 @@ export default function FreeTestAttempt() {
     setSectionLoadError("");
     (async () => {
       try {
-        const response = await authFetch("/api/test?action=active-free-section", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ attemptId: progress.attemptId }),
-        });
+        const response = await authFetch(
+          "/api/test?action=active-free-section",
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ attemptId: progress.attemptId }),
+          },
+        );
         const data = await response.json();
         if (
           !response.ok ||
@@ -1038,6 +1047,11 @@ export default function FreeTestAttempt() {
               </>
             )}
           </section>
+        ) : finished && test.id !== "preview" ? (
+          <Navigate
+            to={`/test/${encodeURIComponent(test.id)}/report`}
+            replace
+          />
         ) : finished ? (
           <section className="mt-8">
             <div className="rounded-3xl border border-slate-200 bg-white p-7 shadow-sm dark:border-slate-700 dark:bg-slate-900">
