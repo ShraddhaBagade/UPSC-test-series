@@ -12,6 +12,7 @@ import {
   validateCustomer,
 } from "../serverless/examByteServer.js";
 import { getPassOrderTierId, getTierProduct, isTierCheckoutEnabledForUser } from "../serverless/tierProduct.js";
+import { paymentReturnOrigin } from "../serverless/paymentReturnOrigin.js";
 
 async function createTierOrder(req, res) {
   const user = await requireUser(req);
@@ -72,6 +73,7 @@ async function createTierOrder(req, res) {
   if (saveError || !saved) throw new HttpError(500, "Could not prepare your test-series order.");
 
   const appUrl = getEnv("APP_URL").replace(/\/$/, "");
+  const returnOrigin = paymentReturnOrigin(req, appUrl);
   let cashfreeOrder;
   try {
     cashfreeOrder = await cashfreeRequest("/orders", {
@@ -88,7 +90,7 @@ async function createTierOrder(req, res) {
         },
         order_note: `ExamByte — ${product.title}`,
         order_meta: {
-          return_url: `${appUrl}/payment-result?kind=test_tier&cashfree_order_id={order_id}`,
+          return_url: `${returnOrigin}/payment-result?kind=test_tier&cashfree_order_id={order_id}`,
           notify_url: `${appUrl}/api/cashfree-webhook`,
         },
       }),
@@ -139,6 +141,7 @@ export default async function handler(req, res) {
     const supabase = getSupabaseAdmin();
     const cashfreeOrderId = createCashfreeOrderId();
     const appUrl = getEnv("APP_URL").replace(/\/$/, "");
+    const returnOrigin = paymentReturnOrigin(req, appUrl);
 
     /*
       Save or update profile details for a logged-in buyer.
@@ -214,7 +217,7 @@ export default async function handler(req, res) {
           },
           order_note: `ExamByte — ${selection.title}`,
           order_meta: {
-            return_url: `${appUrl}/payment-result?cashfree_order_id={order_id}`,
+            return_url: `${returnOrigin}/payment-result?cashfree_order_id={order_id}`,
             notify_url: `${appUrl}/api/cashfree-webhook`,
           },
         }),

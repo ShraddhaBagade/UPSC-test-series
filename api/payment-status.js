@@ -81,7 +81,7 @@ export default async function handler(req, res) {
         .eq("user_id", user.id)
         .maybeSingle();
       if (tierError) throw new HttpError(500, "Could not check your test-series order.");
-      if (!order) throw new HttpError(404, "This test-series payment was not found for your account.");
+      if (!order) throw new HttpError(404, "We could not match this order to your current login. Sign in with the account that started checkout on this site address, then check again.");
       const status = await verifyAndFulfillTierOrder(supabase, order);
       return sendJson(res, 200, {
         status,
