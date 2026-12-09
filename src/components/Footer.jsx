@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { Instagram, Youtube } from "lucide-react";
+import ExamByteLogo from "./ExamByteLogo";
 
 export default function Footer() {
   return (
@@ -8,9 +9,9 @@ export default function Footer() {
       className="scroll-mt-24 border-t border-yellow-100 bg-[#FFF9EA]">
       <div className="mx-auto grid max-w-7xl gap-8 px-6 py-10 md:grid-cols-3">
         <div>
-          <a href="/#top" className="text-xl font-extrabold text-yellow-500">
-            ExamByte
-          </a>
+          <Link to="/" aria-label="ExamByte home">
+            <ExamByteLogo />
+          </Link>
 
           <p className="mt-3 max-w-sm text-sm leading-6 text-slate-600">
             Concise General Awareness revision PDFs for focused, organised
@@ -74,7 +75,7 @@ export default function Footer() {
           <Link to="/contact" className="hover:text-yellow-700 hover:underline">
             Contact Us
           </Link>
-          
+
           <Link to="/terms" className="hover:text-yellow-700 hover:underline">
             Terms & Conditions
           </Link>
