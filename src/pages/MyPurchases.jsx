@@ -51,11 +51,7 @@ export default function MyPurchases() {
     } catch (caught) {
       if (caught.name === "AbortError") return;
 
-      setError(
-        caught instanceof Error
-          ? caught.message
-          : "Could not load your purchases. Please try again.",
-      );
+      setError("We couldn't load your study library right now. Please try again.");
     } finally {
       if (!signal?.aborted) setLoading(false);
     }
@@ -188,7 +184,7 @@ export default function MyPurchases() {
                 </button>
               </div>
 
-              <div className="relative mt-7 grid max-w-lg grid-cols-2 gap-3">
+              {!loading && !error && <div className="relative mt-7 grid max-w-lg grid-cols-2 gap-3">
                 <div className="rounded-2xl border border-white/80 bg-white/75 p-4 dark:border-slate-700 dark:bg-slate-950/50">
                   <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                     Purchases
@@ -203,7 +199,7 @@ export default function MyPurchases() {
                   </p>
                   <p className="mt-1 text-2xl font-extrabold">{subjectCount}</p>
                 </div>
-              </div>
+              </div>}
             </div>
 
             <div className="p-5 sm:p-8">

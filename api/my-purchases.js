@@ -104,8 +104,30 @@ export default async function handler(req, res) {
       throw new HttpError(500, "Could not load your purchases.");
     }
 
+    const { data: tierOrders, error: tierOrdersError } = await supabase
+      .from("exambyte_tier_orders")
+      .select("cashfree_order_id,tier_id,access_scope,amount_paise,currency,paid_at")
+      .eq("user_id", user.id)
+      .eq("status", "paid")
+      .order("paid_at", { ascending: false });
+
+    if (tierOrdersError) {
+      throw new HttpError(500, "Could not load your test-series purchases.");
+    }
+
+    const testSeriesPurchases = (tierOrders || []).map((order) => ({
+      orderId: order.cashfree_order_id,
+      title: order.tier_id === "ssc-chsl-tier-1"
+        ? "SSC CHSL Tier I Test Series" : "Test series",
+      amountPaise: order.amount_paise,
+      currency: order.currency || "INR",
+      capturedAt: order.paid_at,
+      tierId: order.tier_id,
+      includesTier2: order.access_scope === "tier_1_and_2",
+    }));
+
     if (!orders?.length) {
-      return sendJson(res, 200, { purchases: [] });
+      return sendJson(res, 200, { purchases: [], testSeriesPurchases });
     }
 
     const orderIds = orders.map((order) => order.id);
@@ -143,7 +165,7 @@ export default async function handler(req, res) {
       };
     });
 
-    return sendJson(res, 200, { purchases });
+    return sendJson(res, 200, { purchases, testSeriesPurchases });
   } catch (error) {
     console.error("Load purchases failed:", error);
 

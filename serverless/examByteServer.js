@@ -52,7 +52,8 @@ export function getEnv(name) {
   const value = process.env[name]?.trim();
 
   if (!value) {
-    throw new HttpError(503, `Server configuration is missing: ${name}.`);
+    console.error(`Server configuration is missing: ${name}.`);
+    throw new HttpError(503, "This service is temporarily unavailable. Please try again later.");
   }
 
   return value;

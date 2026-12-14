@@ -296,7 +296,7 @@ export default function FreeTests() {
         setCatalog(data);
       } catch (error) {
         if (!controller.signal.aborted) {
-          setCatalogError(error.message || "Could not load the exam catalog.");
+          setCatalogError("Test series are temporarily unavailable. Please try again later.");
         }
       } finally {
         if (!controller.signal.aborted) setCatalogLoading(false);
