@@ -18,12 +18,19 @@ export function getAccessOrderTierId(tierId) {
   return tierId === "ssc-chsl-tier-2" ? CHSL_PASS_ORDER_TIER_ID : getPassOrderTierId(tierId);
 }
 
-// Temporary sandbox guard. Both settings are required; missing values fail closed.
-// Remove this account allowlist only after the paid flow is tested for launch.
+// Checkout stays closed unless explicitly enabled. Public checkout requires
+// a separate switch on the live production deployment.
 export function isTierCheckoutEnabledForUser(userId) {
+  const validUser = typeof userId === "string" &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(userId);
+  if (process.env.EXAMBYTE_TIER_CHECKOUT_ENABLED !== "true" || !validUser) return false;
+
+  const environment = process.env.CASHFREE_ENVIRONMENT?.trim().toLowerCase();
+  if (environment === "production" && process.env.VERCEL_ENV === "production" &&
+      process.env.EXAMBYTE_TIER_PUBLIC_CHECKOUT_ENABLED === "true") return true;
+
   const allowedUserId = process.env.EXAMBYTE_TIER_TEST_USER_ID?.trim().toLowerCase();
-  return process.env.EXAMBYTE_TIER_CHECKOUT_ENABLED === "true" &&
+  return ["sandbox", "test", "production"].includes(environment) &&
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(allowedUserId || "") &&
-    typeof userId === "string" &&
     userId.toLowerCase() === allowedUserId;
 }

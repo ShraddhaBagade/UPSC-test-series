@@ -16,11 +16,13 @@ export function paymentReturnOrigin(req, appUrl) {
     const isProjectPreview =
       /^upsc-test-series-[a-z0-9-]+-shraddha-bagade-s-projects\.vercel\.app$/.test(appHost) &&
       /^upsc-test-series-[a-z0-9-]+-shraddha-bagade-s-projects\.vercel\.app$/.test(originHost);
+    const customHosts = new Set(["exambyte.co.in", "www.exambyte.co.in"]);
+    const isExamByteDomain = customHosts.has(appHost) && customHosts.has(originHost);
     if (
       origin.protocol !== "https:" ||
       origin.origin !== source ||
       originHost !== host.toLowerCase() ||
-      (originHost !== appHost && !isProjectPreview)
+      (originHost !== appHost && !isProjectPreview && !isExamByteDomain)
     ) return fallback;
     return origin.origin;
   } catch {

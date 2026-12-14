@@ -45,3 +45,15 @@ test("a production domain does not allow a Preview return", () => {
     headers: { origin: preview, host: new URL(preview).host },
   }, "https://exambyte.example"), "https://exambyte.example");
 });
+
+test("the ExamByte apex and www domains return to the one that started checkout", () => {
+  for (const origin of ["https://exambyte.co.in", "https://www.exambyte.co.in"]) {
+    assert.equal(paymentReturnOrigin({
+      headers: { origin, host: new URL(origin).host },
+    }, "https://www.exambyte.co.in"), origin);
+  }
+  const other = "https://checkout.exambyte.co.in";
+  assert.equal(paymentReturnOrigin({
+    headers: { origin: other, host: new URL(other).host },
+  }, "https://www.exambyte.co.in"), "https://www.exambyte.co.in");
+});
