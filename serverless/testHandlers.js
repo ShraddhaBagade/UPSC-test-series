@@ -142,6 +142,40 @@ export const resumeTest = handler("POST", async (req, res, user, supabase) => {
   });
 });
 
+export const listAttemptStatuses = handler("GET", async (req, res, user, supabase) => {
+  const tierId = req.query?.tierId;
+  if (typeof tierId !== "string" || !/^[a-z0-9-]{1,80}$/.test(tierId)) {
+    throw new HttpError(400, "Invalid tier.");
+  }
+
+  const { data: tests, error: testsError } = await supabase
+    .from("exambyte_tests").select("id")
+    .eq("tier_id", tierId).eq("is_published", true);
+  if (testsError) throw new HttpError(500, "Could not check available tests.");
+  if (!tests?.length) return sendJson(res, 200, { attempts: [] });
+
+  const { data: attempts, error: attemptsError } = await supabase
+    .from("exambyte_test_attempts")
+    .select("test_id,expires_at,submitted_at,started_at")
+    .eq("user_id", user.id)
+    .in("test_id", tests.map((test) => test.id))
+    .order("started_at", { ascending: false });
+  if (attemptsError) throw new HttpError(500, "Could not check your attempts.");
+
+  const latest = new Map();
+  const now = Date.now();
+  for (const attempt of attempts || []) {
+    if (!latest.has(attempt.test_id)) {
+      latest.set(attempt.test_id, {
+        testId: attempt.test_id,
+        status: attempt.submitted_at || Date.parse(attempt.expires_at) <= now
+          ? "completed" : "active",
+      });
+    }
+  }
+  return sendJson(res, 200, { attempts: [...latest.values()] });
+});
+
 export const saveTestResponse = handler("POST", async (req, res, user, supabase) => {
   const { attemptId, questionId, updateAnswer, selectedOption, markReview } = req.body || {};
   requireAttemptId(attemptId);

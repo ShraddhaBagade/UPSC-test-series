@@ -1,5 +1,5 @@
 import { HttpError } from "./examByteServer.js";
-import { getPassOrderTierId } from "./tierProduct.js";
+import { getAccessOrderTierId } from "./tierProduct.js";
 
 export const TEST_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -23,15 +23,19 @@ export async function requireTierAccess(supabase, test, userId) {
   if (test.access_type !== "paid" || !test.tier_id) {
     throw new HttpError(503, "Test access is not configured.");
   }
-  const orderTierId = getPassOrderTierId(test.tier_id);
+  const orderTierId = getAccessOrderTierId(test.tier_id);
   if (!orderTierId) throw new HttpError(503, "Test access is not configured.");
 
-  const { data, error } = await supabase
+  let orderQuery = supabase
     .from("exambyte_tier_orders")
     .select("id")
     .eq("user_id", userId)
     .eq("tier_id", orderTierId)
-    .eq("status", "paid")
+    .eq("status", "paid");
+  if (test.tier_id === "ssc-chsl-tier-2") {
+    orderQuery = orderQuery.eq("access_scope", "tier_1_and_2");
+  }
+  const { data, error } = await orderQuery
     .limit(1)
     .maybeSingle();
 

@@ -237,9 +237,9 @@ function TermsPage() {
         </p>
 
         <p className="mt-3">
-          The SSC CHSL pass covers paid full-length and sectional tests in
-          Tier I and Tier II as they become available. Tier II tests are not
-          available yet. The free full-length mock does not require a purchase.
+          The current SSC CHSL pass covers paid full-length and sectional tests in
+          Tier I as they become available. Earlier purchases that explicitly
+          included Tier II retain that coverage. Free tests do not require a purchase.
           The pass has no scheduled access expiry. Each mock allows one attempt
           per account; after the test ends, the account can view its result and
           answer report. Planned test titles are not immediately playable, and
@@ -382,9 +382,9 @@ function RefundPolicyPage() {
         <p className="mt-2 text-sm leading-6 text-slate-600">
           No physical products are shipped. A PDF purchase is delivered to the
           buyer’s library or by the stated method. A test-series pass grants
-          the purchasing account access to published paid SSC CHSL Tier I and
-          Tier II tests as they become available. Tier II tests are not
-          available yet. Tests marked planned are not playable until published.
+          the purchasing account access to published paid SSC CHSL Tier I
+          tests as they become available. Earlier purchases that explicitly
+          included Tier II retain that coverage. Tests marked planned are not playable until published.
           Please review which tests are ready before paying.
         </p>
       </section>
@@ -411,7 +411,7 @@ function RefundPolicyPage() {
             carefully before completing payment.
           </li>
           <li>
-            For the SSC CHSL pass, check Tier I and Tier II coverage, ready
+            For the SSC CHSL pass, check Tier I coverage, ready
             tests, planned tests, the one-attempt rule, and access terms before
             payment.
           </li>

@@ -64,6 +64,7 @@ async function createTierOrder(req, res) {
       cashfree_order_id: cashfreeOrderId,
       user_id: user.id,
       tier_id: orderTierId,
+      access_scope: "tier_1",
       amount_paise: product.amountPaise,
       currency: "INR",
       status: "created",

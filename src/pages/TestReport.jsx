@@ -3,6 +3,7 @@ import { flushSync } from "react-dom";
 import { Link, useParams } from "react-router-dom";
 import { authFetch } from "../lib/authFetch";
 import { useAuth } from "../lib/AuthContext";
+import { displayTestTitle } from "../lib/testDisplay";
 import Header from "../components/Header";
 
 const COLORS = {
@@ -590,7 +591,7 @@ export default function TestReport() {
       `}</style>
 
       <div className="report-screen">
-        <Header />
+        <Header forceLight />
       </div>
       <main className="report-screen mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-12">
         <Link
@@ -631,7 +632,7 @@ export default function TestReport() {
                 <div className="relative grid items-center gap-7 sm:grid-cols-[1fr_auto]">
                   <div>
                     <h1 className="mt-5 max-w-2xl text-2xl font-extrabold leading-tight tracking-tight sm:text-4xl">
-                      {report.title}
+                      {displayTestTitle({ id: report.testId, title: report.title })}
                     </h1>
 
                     <div className="mt-5 flex flex-wrap gap-2 text-xs font-bold">

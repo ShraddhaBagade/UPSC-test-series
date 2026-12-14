@@ -1,18 +1,21 @@
-// One paid order is stored against Tier I and grants access to both CHSL tiers.
-// This explicit allowlist must not include other exams or tiers.
+// New passes cover Tier I only. Earlier orders retain their original scope
+// through the access_scope column on exambyte_tier_orders.
 // Do not take a price from the browser. Amounts are in paise (₹500 = 50000).
 export const CHSL_PASS_ORDER_TIER_ID = "ssc-chsl-tier-1";
-const coveredTierIds = new Set([CHSL_PASS_ORDER_TIER_ID, "ssc-chsl-tier-2"]);
 const products = new Map([
-  [CHSL_PASS_ORDER_TIER_ID, { title: "SSC CHSL Tier I + Tier II Test Series", amountPaise: 50000 }],
+  [CHSL_PASS_ORDER_TIER_ID, { title: "SSC CHSL Tier I Test Series", amountPaise: 50000 }],
 ]);
 
 export function getPassOrderTierId(tierId) {
-  return coveredTierIds.has(tierId) ? CHSL_PASS_ORDER_TIER_ID : null;
+  return tierId === CHSL_PASS_ORDER_TIER_ID ? CHSL_PASS_ORDER_TIER_ID : null;
 }
 
 export function getTierProduct(tierId) {
   return products.get(getPassOrderTierId(tierId)) || null;
+}
+
+export function getAccessOrderTierId(tierId) {
+  return tierId === "ssc-chsl-tier-2" ? CHSL_PASS_ORDER_TIER_ID : getPassOrderTierId(tierId);
 }
 
 // Temporary sandbox guard. Both settings are required; missing values fail closed.

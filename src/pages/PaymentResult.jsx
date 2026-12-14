@@ -49,6 +49,7 @@ export default function PaymentResult() {
   const [status, setStatus] = useState("checking");
   const [title, setTitle] = useState("");
   const [tierId, setTierId] = useState("");
+  const [legacyTier2Coverage, setLegacyTier2Coverage] = useState(false);
   const [error, setError] = useState("");
 
   async function checkPayment() {
@@ -76,6 +77,7 @@ export default function PaymentResult() {
 
       setTitle(result.title || "");
       setTierId(result.tierId || "");
+      setLegacyTier2Coverage(result.legacyTier2Coverage === true);
       setStatus(["paid", "pending", "failed"].includes(result.status)
         ? result.status
         : "error");
@@ -97,7 +99,7 @@ export default function PaymentResult() {
 
   return (
     <div className="flex min-h-screen flex-col bg-[#FBFCFF] text-slate-900 dark:bg-slate-950 dark:text-slate-100">
-      <Header />
+      <Header forceLight={isTierPurchase} />
 
       <main className="flex flex-1 items-center bg-gradient-to-br from-[#FFF9EA] via-[#F4F8FF] to-[#F6F0FF] px-4 py-12 dark:from-slate-950 dark:via-slate-900 dark:to-indigo-950 sm:px-6">
         <section className="mx-auto w-full max-w-xl rounded-3xl border border-slate-200 bg-white p-7 text-center shadow-xl shadow-slate-200/60 dark:border-slate-800 dark:bg-slate-900 dark:shadow-none sm:p-10">
@@ -124,7 +126,9 @@ export default function PaymentResult() {
 
               <p className="mt-3 text-slate-600 dark:text-slate-300">
                 {isTierPurchase && status === "paid"
-                  ? "Your payment has been verified. Your SSC CHSL pass covers paid Tier I and Tier II tests when they are published."
+                  ? legacyTier2Coverage
+                    ? "Your payment has been verified. Your earlier SSC CHSL pass covers paid Tier I and Tier II tests when published."
+                    : "Your payment has been verified. Your SSC CHSL Tier I pass covers published paid Tier I tests."
                   : isTierPurchase && status === "failed"
                     ? "The test-series pass was not unlocked. Check again before attempting another payment."
                     : details.description}

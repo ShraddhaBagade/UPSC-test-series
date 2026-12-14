@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
 import { authFetch } from "../lib/authFetch";
 import { useAuth } from "../lib/AuthContext";
+import { displayTestTitle } from "../lib/testDisplay";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
 
@@ -217,6 +218,7 @@ export default function FreeTestAttempt() {
   const [previewError, setPreviewError] = useState("");
   const [sectionLoadError, setSectionLoadError] = useState("");
   const [sectionRetry, setSectionRetry] = useState(0);
+  const [resumedAttempt, setResumedAttempt] = useState(false);
   const autoTried = useRef(false);
   const savingRef = useRef(false);
   const mobilePalette = useRef(null);
@@ -252,6 +254,7 @@ export default function FreeTestAttempt() {
     setPreviewError("");
     autoTried.current = false;
     setSectionLoadError("");
+    setResumedAttempt(false);
     if (id === "preview") {
       if (id === "preview" && !import.meta.env.DEV) {
         setLoadError("The local layout preview is not available here.");
@@ -383,6 +386,7 @@ export default function FreeTestAttempt() {
         setNow(Date.now());
         setTest(loaded);
         setProgress(restored);
+        setResumedAttempt(Boolean(restored && !restored.submittedAt));
         if (restored?.result) setShowAnalysis(true);
       } catch (error) {
         if (active) {
@@ -457,6 +461,7 @@ export default function FreeTestAttempt() {
         endAt,
         submittedAt: null,
       });
+      setResumedAttempt(false);
     } catch (error) {
       setSubmitError(error.message || "Could not start test.");
     } finally {
@@ -854,8 +859,8 @@ export default function FreeTestAttempt() {
 
   return (
     <div
-      className={`flex flex-col bg-[#f2f2f2] text-[#222] ${takingTest ? "h-dvh overflow-hidden" : "min-h-screen"}`}>
-      {!takingTest && <Header />}
+      className={`flex flex-col bg-[#f2f2f2] text-[#222] ${takingTest ? "exam-light h-dvh overflow-hidden" : "min-h-screen"}`}>
+      {!takingTest && <Header forceLight />}
       <main
         className={`w-full flex-1 ${takingTest ? "flex min-h-0 flex-col overflow-hidden" : "mx-auto max-w-6xl px-5 py-8 sm:px-6"}`}>
         {!takingTest && (
@@ -928,7 +933,7 @@ export default function FreeTestAttempt() {
             {preExamStep === "login" ? (
               <>
                 <p className="mt-3 text-sm text-[#555]">
-                  {test.title} · This is an ExamByte practice login, not an SSC
+                  {displayTestTitle(test)} · This is an ExamByte practice login, not an SSC
                   login.
                 </p>
                 <label
@@ -1259,7 +1264,7 @@ export default function FreeTestAttempt() {
             )}
             <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 bg-[#2e6da4] px-3 py-2 text-white sm:px-5">
               <h1 className="text-base font-bold sm:text-lg">
-                ExamByte · {test.title}
+                ExamByte · {displayTestTitle(test)}
               </h1>
               <div className="flex gap-2 text-xs sm:text-sm">
                 <button
@@ -1276,6 +1281,11 @@ export default function FreeTestAttempt() {
                 </button>
               </div>
             </header>
+            {resumedAttempt && remaining > 0 && (
+              <p role="status" className="shrink-0 border-b border-[#ccc] bg-[#eff6fb] px-4 py-2 text-sm text-[#22425d]">
+                Your saved attempt has resumed. The timer continued while you were away.
+              </p>
+            )}
             <div className="flex shrink-0 items-center justify-between border-b border-[#ccc] bg-[#eee] px-3 py-1 sm:px-5">
               <div className="flex items-center gap-2">
                 <span

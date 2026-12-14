@@ -44,7 +44,7 @@ export default async function handler(req, res) {
 
     return sendJson(res, 200, {
       exams,
-      tiers: tiers || [],
+      tiers: (tiers || []).filter((tier) => tier.id !== "ssc-chsl-tier-2"),
       chslPass: {
         pricePaise: getTierProduct(CHSL_PASS_ORDER_TIER_ID)?.amountPaise ?? null,
       },

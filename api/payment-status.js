@@ -76,7 +76,7 @@ export default async function handler(req, res) {
       const user = await requireUser(req);
       const { data: order, error: tierError } = await supabase
         .from("exambyte_tier_orders")
-        .select("id,cashfree_order_id,user_id,tier_id,amount_paise,currency,status,paid_at")
+        .select("id,cashfree_order_id,user_id,tier_id,access_scope,amount_paise,currency,status,paid_at")
         .eq("cashfree_order_id", orderId)
         .eq("user_id", user.id)
         .maybeSingle();
@@ -87,7 +87,10 @@ export default async function handler(req, res) {
         status,
         orderId,
         tierId: order.tier_id,
-        title: getTierProduct(order.tier_id)?.title || "Test-series pass",
+        title: order.access_scope === "tier_1_and_2"
+          ? "SSC CHSL Tier I + Tier II Test Series"
+          : getTierProduct(order.tier_id)?.title || "Test-series pass",
+        legacyTier2Coverage: order.access_scope === "tier_1_and_2",
       });
     }
 

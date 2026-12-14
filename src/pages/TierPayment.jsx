@@ -129,7 +129,9 @@ export default function TierPayment({ asDialog = false, tierIdOverride, onBack, 
 
   const tier = catalog?.tiers.find((item) => item.id === tierId);
   const exam = catalog?.exams.find((item) => item.id === tier?.exam_id);
-  const supportedTier = ["ssc-chsl-tier-1", "ssc-chsl-tier-2"].includes(tierId) && tier?.exam_id === "ssc-chsl";
+  const supportedTier = tierId === "ssc-chsl-tier-1" && tier?.exam_id === "ssc-chsl";
+  const displayPricePaise = Number.isInteger(pricePaise)
+    ? pricePaise : supportedTier ? catalog?.chslPass?.pricePaise : null;
 
   async function beginCheckout(event) {
     event.preventDefault();
@@ -182,10 +184,10 @@ export default function TierPayment({ asDialog = false, tierIdOverride, onBack, 
     accessMessage = accessError;
   } else if (hasAccess) {
     accessMessage =
-      "Your SSC CHSL pass is active. Published paid Tier I and Tier II tests can be opened from the test catalog; planned tests remain unavailable.";
+      "Your SSC CHSL Tier I pass is active. Published paid Tier I tests can be opened from the test catalog.";
   } else {
     accessMessage =
-      "No SSC CHSL pass is recorded yet. One purchase covers paid Tier I and Tier II tests as they become available.";
+      "No SSC CHSL Tier I pass is recorded yet. One purchase covers published paid Tier I tests.";
   }
 
   const paymentForm = !hasAccess && !accessError && (localPreview || (pricePaise && checkoutEnabled)) && (
@@ -235,23 +237,23 @@ export default function TierPayment({ asDialog = false, tierIdOverride, onBack, 
             <span className="text-lg font-extrabold tracking-tight">ExamByte</span>
           </div>
           <div className="mt-7 md:mt-14">
-            <h3 className="text-xl font-extrabold leading-tight tracking-tight">SSC CHSL Tier I + Tier II</h3>
+            <h3 className="text-xl font-extrabold leading-tight tracking-tight">SSC CHSL Tier I Test Series</h3>
             <div className="mt-5 rounded-2xl border border-white/80 bg-white/75 p-4 shadow-[0_10px_24px_rgba(113,82,47,0.08)]">
               <p className="text-xs font-bold uppercase tracking-wide text-[#725f4b]">Total</p>
               <p className="mt-1 text-3xl font-extrabold">
-                {Number.isInteger(pricePaise) ? "₹" + (pricePaise / 100).toLocaleString("en-IN") : "—"}
+                {Number.isInteger(displayPricePaise) ? "₹" + (displayPricePaise / 100).toLocaleString("en-IN") : "—"}
               </p>
             </div>
           </div>
           <p className="mt-6 text-xs leading-5 text-[#655966] md:mt-auto">
-            Tier II tests are not available yet.
+            Includes paid full-length and subject tests for Tier I.
           </p>
           <div className="hidden md:block"><PassArtwork /></div>
         </aside>
         <section className="px-6 pb-8 pt-8 sm:px-10 md:py-10">
           {asDialog ? (
             <button type="button" onClick={onBack} className="inline-flex items-center gap-1.5 text-xs font-bold text-[#665775] hover:underline">
-              <ArrowLeft size={15} /> Back to pass
+              <ArrowLeft size={15} /> Back to tests
             </button>
           ) : (
             <Link to="/tests" className="inline-flex items-center gap-1.5 text-xs font-bold text-[#665775] hover:underline">
@@ -289,7 +291,7 @@ export default function TierPayment({ asDialog = false, tierIdOverride, onBack, 
 
   return (
     <div className="flex min-h-screen flex-col bg-[#fbfaf8] text-[#282635] dark:bg-slate-950">
-      <Header />
+      <Header forceLight />
       <main className="mx-auto flex w-full max-w-3xl flex-1 items-start justify-center px-4 py-10 sm:py-14">
         {checkoutContent}
       </main>

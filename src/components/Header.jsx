@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   BookOpen,
@@ -25,7 +25,15 @@ const navigation = [
 
 const allowedDestinations = ["/checkout", "/my-purchases", "/account"];
 
-export default function Header() {
+function clearTestSelection() {
+  try {
+    sessionStorage.removeItem("exambyte-test-catalog-selection");
+  } catch {
+    // Navigation still works if session storage is unavailable.
+  }
+}
+
+export default function Header({ forceLight = false }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [theme, setTheme] = useState(
@@ -57,10 +65,10 @@ export default function Header() {
 
   const initial = String(displayName).trim().charAt(0).toUpperCase() || "U";
 
-  useEffect(() => {
-    document.documentElement.classList.toggle("dark", theme === "dark");
-    localStorage.setItem("theme", theme);
-  }, [theme]);
+  useLayoutEffect(() => {
+    document.documentElement.classList.toggle("dark", !forceLight && theme === "dark");
+    if (!forceLight) localStorage.setItem("theme", theme);
+  }, [theme, forceLight]);
 
   useEffect(() => {
     setMenuOpen(false);
@@ -121,6 +129,7 @@ export default function Header() {
             <a
               key={item.label}
               href={item.href}
+              onClick={item.href === "/tests" ? clearTestSelection : undefined}
               className="whitespace-nowrap text-sm font-semibold text-slate-600 transition hover:text-amber-700 dark:text-slate-300 dark:hover:text-amber-300">
               {item.label}
             </a>
@@ -174,13 +183,15 @@ export default function Header() {
                     Account
                   </Link>
 
-                  <button
-                    type="button"
-                    onClick={toggleTheme}
-                    className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-slate-700 hover:bg-amber-50 dark:text-slate-200 dark:hover:bg-slate-800">
-                    {theme === "light" ? <Moon size={18} /> : <Sun size={18} />}
-                    Switch to {theme === "light" ? "dark" : "light"} mode
-                  </button>
+                  {!forceLight && (
+                    <button
+                      type="button"
+                      onClick={toggleTheme}
+                      className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-slate-700 hover:bg-amber-50 dark:text-slate-200 dark:hover:bg-slate-800">
+                      {theme === "light" ? <Moon size={18} /> : <Sun size={18} />}
+                      Switch to {theme === "light" ? "dark" : "light"} mode
+                    </button>
+                  )}
 
                   <div className="mt-2 border-t border-slate-100 pt-2 dark:border-slate-700">
                     <button
@@ -198,13 +209,15 @@ export default function Header() {
 
           {!authLoading && !user && (
             <div className="hidden items-center gap-2 lg:flex">
-              <button
-                type="button"
-                onClick={toggleTheme}
-                aria-label={`Switch to ${theme === "light" ? "dark" : "light"} mode`}
-                className="rounded-xl p-2.5 text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800">
-                {theme === "light" ? <Moon size={19} /> : <Sun size={19} />}
-              </button>
+              {!forceLight && (
+                <button
+                  type="button"
+                  onClick={toggleTheme}
+                  aria-label={`Switch to ${theme === "light" ? "dark" : "light"} mode`}
+                  className="rounded-xl p-2.5 text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800">
+                  {theme === "light" ? <Moon size={19} /> : <Sun size={19} />}
+                </button>
+              )}
 
               <Link
                 to={loginHref}
@@ -248,7 +261,10 @@ export default function Header() {
               <a
                 key={item.label}
                 href={item.href}
-                onClick={() => setMenuOpen(false)}
+                onClick={() => {
+                  if (item.href === "/tests") clearTestSelection();
+                  setMenuOpen(false);
+                }}
                 className="rounded-xl px-3 py-2.5 font-semibold text-slate-700 hover:bg-amber-50 dark:text-slate-200 dark:hover:bg-slate-800">
                 {item.label}
               </a>
@@ -256,13 +272,15 @@ export default function Header() {
 
             {!authLoading && !user && (
               <div className="mt-3 space-y-2 border-t border-slate-100 pt-4 dark:border-slate-800">
-                <button
-                  type="button"
-                  onClick={toggleTheme}
-                  className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left font-semibold text-slate-700 dark:text-slate-200">
-                  {theme === "light" ? <Moon size={18} /> : <Sun size={18} />}
-                  Switch to {theme === "light" ? "dark" : "light"} mode
-                </button>
+                {!forceLight && (
+                  <button
+                    type="button"
+                    onClick={toggleTheme}
+                    className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left font-semibold text-slate-700 dark:text-slate-200">
+                    {theme === "light" ? <Moon size={18} /> : <Sun size={18} />}
+                    Switch to {theme === "light" ? "dark" : "light"} mode
+                  </button>
+                )}
 
                 <div className="flex gap-2">
                   <Link

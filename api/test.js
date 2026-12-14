@@ -1,15 +1,16 @@
 import { sendJson } from "../serverless/examByteServer.js";
 import {
-  getActiveSection, getTest, listFreeTests, resumeTest,
+  getActiveSection, getTest, listAttemptStatuses, listFreeTests, resumeTest,
   saveTestResponse, startTest, submitTest,
 } from "../serverless/testHandlers.js";
 
-// One Vercel Function for the seven test operations. Each operation keeps its
+// One Vercel Function for the test operations. Each operation keeps its
 // existing authentication, access, timing, and method checks in its handler.
 const actions = Object.freeze({
   "active-free-section": getActiveSection,
   "free-test": getTest,
   "free-tests": listFreeTests,
+  "attempt-status": listAttemptStatuses,
   "resume-free-test": resumeTest,
   "save-free-response": saveTestResponse,
   "start-free-test": startTest,
