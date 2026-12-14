@@ -13,6 +13,7 @@ import { authFetch } from "../lib/authFetch";
 import TierPayment from "./TierPayment";
 import { LOCAL_CATALOG } from "../data/localCatalog";
 import { displayTestTitle } from "../lib/testDisplay";
+import { summarizeChslPassOffer } from "../lib/chslPassOffer";
 
 const CHSL_SUBJECTS = [
   { name: "English", slug: "english" },
@@ -93,6 +94,9 @@ function TestTable({
             : Boolean(test.is_published && hasPaidAccess);
           const localPreview =
             import.meta.env.DEV && test.id === "chsl-full-free-1";
+          const comingSoon = test.test_type === "full" &&
+            test.display_order >= 7 && test.display_order <= 10 &&
+            !test.is_published;
           const attemptStatus = attemptStatuses[test.id];
           const testLabel = localPreview ? "Preview layout"
             : attemptsPending ? "Checking attempt..."
@@ -123,7 +127,12 @@ function TestTable({
                 </div>
               </div>
 
-              {playable || localPreview ? (
+              {comingSoon ? (
+                <button type="button" disabled
+                  className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl border border-amber-200 bg-amber-50 px-5 text-sm font-bold text-amber-800 disabled:cursor-not-allowed sm:min-w-40">
+                  Coming soon
+                </button>
+              ) : playable || localPreview ? (
                 <Link
                   to={localPreview ? "/test/preview" : attemptStatus === "completed" ? `/test/${test.id}/report` : `/test/${test.id}`}
                   aria-disabled={attemptsPending && !localPreview ? true : undefined}
@@ -436,9 +445,14 @@ export default function FreeTests() {
 
   // Ignore results from a previously selected tier while the new one loads.
   const allTests = tierData.tierId === tierId ? tierData.tests : [];
-  const tests = import.meta.env.DEV
-    ? allTests
-    : allTests.filter((test) => test.is_published);
+  const tests = allTests.filter((test) => {
+    if (tierId === "ssc-chsl-tier-1" && test.test_type === "full") {
+      // Show only mocks 1–10; unpublished mocks 7–10 are visible as coming soon.
+      return test.display_order <= 10 &&
+        (import.meta.env.DEV || test.is_published || test.display_order >= 7);
+    }
+    return import.meta.env.DEV || test.is_published;
+  });
   const hasPaidAccess =
     tierAccess.tierId === tierId && tierAccess.hasAccess && Boolean(userId);
   const attemptsPending = Boolean(userId && !import.meta.env.DEV &&
@@ -448,6 +462,8 @@ export default function FreeTests() {
   const passEligible = tierId === "ssc-chsl-tier-1";
   const fullTests = tests.filter((test) => test.test_type === "full");
   const subjectTests = tests.filter((test) => test.test_type === "subject");
+  const offerSummary = tierId === "ssc-chsl-tier-1"
+    ? summarizeChslPassOffer(tests) : null;
 
   const subjectNames = [...new Set(subjectTests.map((test) => test.subject))]
     .filter(Boolean)
@@ -688,7 +704,9 @@ export default function FreeTests() {
                   }
                   description={
                     activeTestTab === "full"
-                      ? "Complete mock tests for this tier"
+                      ? offerSummary
+                        ? `${offerSummary.freeMocksAvailable + offerSummary.paidMocksAvailable} full-length mocks available${offerSummary.comingSoonMockNumbers.length ? ` · ${offerSummary.comingSoonMockNumbers.length} coming soon` : ""}`
+                        : "Complete mock tests for this tier"
                       : "Focused practice for this subject"
                   }
                   rows={selectedTestRows}

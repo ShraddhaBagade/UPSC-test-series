@@ -237,9 +237,11 @@ function TermsPage() {
         </p>
 
         <p className="mt-3">
-          The current SSC CHSL pass covers paid full-length and sectional tests in
-          Tier I as they become available. Earlier purchases that explicitly
-          included Tier II retain that coverage. Free tests do not require a purchase.
+          The SSC CHSL Tier I catalog plans ten full-length mocks: Mock 1 is
+          free, and Mocks 2–10 are included with the paid pass as they are
+          published. The pass also covers published paid subject tests. Earlier
+          purchases that explicitly included Tier II retain that coverage.
+          Free tests do not require a purchase.
           The pass has no scheduled access expiry. Each mock allows one attempt
           per account; after the test ends, the account can view its result and
           answer report. Planned test titles are not immediately playable, and

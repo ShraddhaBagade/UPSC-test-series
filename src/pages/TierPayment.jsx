@@ -7,6 +7,7 @@ import PassArtwork from "../components/PassArtwork";
 import { useAuth } from "../lib/AuthContext";
 import { authFetch } from "../lib/authFetch";
 import { LOCAL_CATALOG } from "../data/localCatalog";
+import { summarizeChslPassOffer } from "../lib/chslPassOffer";
 
 const localPreview = import.meta.env.DEV;
 
@@ -35,6 +36,8 @@ export default function TierPayment({ asDialog = false, tierIdOverride, onBack, 
   const [accessError, setAccessError] = useState("");
   const [pricePaise, setPricePaise] = useState(localPreview ? LOCAL_CATALOG.chslPass.pricePaise : null);
   const [checkoutEnabled, setCheckoutEnabled] = useState(false);
+  const [offer, setOffer] = useState(null);
+  const [offerError, setOfferError] = useState("");
   const [fullName, setFullName] = useState("");
   const [mobile, setMobile] = useState("");
   const [acceptedTerms, setAcceptedTerms] = useState(false);
@@ -75,6 +78,32 @@ export default function TierPayment({ asDialog = false, tierIdOverride, onBack, 
     void loadCatalog();
     return () => controller.abort();
   }, []);
+
+  useEffect(() => {
+    if (localPreview || tierId !== "ssc-chsl-tier-1") return undefined;
+    const controller = new AbortController();
+    setOffer(null);
+    setOfferError("");
+    async function loadOffer() {
+      try {
+        const response = await fetch(
+          `/api/tier-tests?tierId=${encodeURIComponent(tierId)}`,
+          { cache: "no-store", signal: controller.signal },
+        );
+        const data = await response.json();
+        if (!response.ok || !Array.isArray(data.tests)) {
+          throw new Error("Could not check current test availability.");
+        }
+        if (!controller.signal.aborted) setOffer(summarizeChslPassOffer(data.tests));
+      } catch {
+        if (!controller.signal.aborted) {
+          setOfferError("Could not check the tests available today. Please try again later.");
+        }
+      }
+    }
+    void loadOffer();
+    return () => controller.abort();
+  }, [tierId]);
 
   useEffect(() => {
     if (localPreview) return undefined;
@@ -190,7 +219,7 @@ export default function TierPayment({ asDialog = false, tierIdOverride, onBack, 
       "No SSC CHSL Tier I pass is recorded yet. One purchase covers published paid Tier I tests.";
   }
 
-  const paymentForm = !hasAccess && !accessError && (localPreview || (pricePaise && checkoutEnabled)) && (
+  const paymentForm = !hasAccess && !accessError && (localPreview || (pricePaise && checkoutEnabled && offer?.paidMocksAvailable > 0)) && (
     <form onSubmit={beginCheckout} className="mt-6">
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
@@ -246,7 +275,7 @@ export default function TierPayment({ asDialog = false, tierIdOverride, onBack, 
             </div>
           </div>
           <p className="mt-6 text-xs leading-5 text-[#655966] md:mt-auto">
-            Includes paid full-length and subject tests for Tier I.
+            Unlock published paid full-length and subject tests for Tier I. Mock 1 is free; Tier II is separate.
           </p>
           <div className="hidden md:block"><PassArtwork /></div>
         </aside>
@@ -277,6 +306,22 @@ export default function TierPayment({ asDialog = false, tierIdOverride, onBack, 
               {!user && <Link to={"/login?returnTo=" + encodeURIComponent("/tests/payment/" + tierId)}
                 className="mt-5 inline-flex w-full items-center justify-center rounded-xl bg-[#43344f] px-5 py-3 font-bold text-white">Sign in to continue</Link>}
               {hasAccess && <Link to="/tests" className="mt-5 inline-flex font-bold text-[#5b4e80] hover:underline">Return to your tests</Link>}
+              {offer && (
+                <div className="mt-5 rounded-xl border border-[#e9dfc9] bg-[#fffaf0] p-4 text-sm leading-6 text-[#4d4350]">
+                  <p className="font-bold text-[#302a37]">What is available today</p>
+                  <p>{offer.paidMocksAvailable} paid full-length mocks and {offer.paidSubjectTestsAvailable} paid subject tests. Mock 1 is free for everyone.</p>
+                  {offer.comingSoonMockNumbers.length > 0 && (
+                    <p className="mt-2">Mocks {offer.comingSoonMockNumbers.join(", ")} are coming soon. This pass also unlocks them when published.</p>
+                  )}
+                </div>
+              )}
+              {!offer && !offerError && !localPreview && !loading && (
+                <p role="status" className="mt-5 text-sm text-[#656172]">Checking current test availability...</p>
+              )}
+              {offerError && <p role="alert" className="mt-5 rounded-xl bg-rose-50 p-3 text-sm text-rose-800">{offerError}</p>}
+              {offer && offer.paidMocksAvailable === 0 && !hasAccess && (
+                <p role="status" className="mt-5 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">The paid full-length mocks are not available yet. Checkout is paused.</p>
+              )}
               {paymentForm}
               {!hasAccess && !checkoutEnabled && !localPreview && !checkingAccess && !accessError && user && (
                 <p className="mt-5 rounded-xl border border-[#f1dfb7] bg-[#fff9eb] p-3 text-sm font-medium text-[#745b30]">Checkout is not open for this account yet. No payment is being collected.</p>

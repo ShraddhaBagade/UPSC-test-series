@@ -29,7 +29,7 @@ const legacyTestActions = Object.freeze({
 
 export const config = { path: "/api/*" };
 
-export default async function handler(request) {
+export default async function handler(request, context) {
   const path = new URL(request.url).pathname;
   const action = Object.hasOwn(legacyTestActions, path) ? legacyTestActions[path] : null;
   const load = routes[path] ?? (action ? routes["/api/test"] : null);
@@ -50,6 +50,7 @@ export default async function handler(request) {
       : routeHandler;
     return await invokeVercelHandler(selectedHandler, request, {
       webhook: path === "/api/cashfree-webhook",
+      deployment: context?.deploy ?? {},
     });
   } catch (error) {
     console.error("Netlify API request failed:", error);

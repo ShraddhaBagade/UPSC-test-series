@@ -21,7 +21,7 @@ function jsonError(status, message) {
 
 // Adapts an existing Vercel (req, res) handler to Netlify's Request/Response API.
 // The Cashfree webhook is passed as an untouched byte stream for signature checks.
-export async function invokeVercelHandler(handler, request, { webhook = false } = {}) {
+export async function invokeVercelHandler(handler, request, { webhook = false, deployment = null } = {}) {
   const url = new URL(request.url);
   const contentLength = Number(request.headers.get("content-length"));
   const maximum = webhook ? MAX_WEBHOOK_BYTES : MAX_JSON_BYTES;
@@ -49,6 +49,12 @@ export async function invokeVercelHandler(handler, request, { webhook = false } 
   req.headers = Object.fromEntries(request.headers.entries());
   req.query = queryObject(url.searchParams);
   req.body = body;
+  // Netlify supplies this metadata to the function, never through request headers.
+  // A preview must never inherit the public checkout setting of the live site.
+  if (deployment) req.netlifyDeployment = {
+    context: deployment.context,
+    published: deployment.published === true,
+  };
 
   const headers = new Headers({ "Cache-Control": "private, no-store" });
   let statusCode = 200;

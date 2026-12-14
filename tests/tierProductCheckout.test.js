@@ -79,3 +79,35 @@ test("a Preview deployment cannot open public checkout", () => {
     VERCEL_ENV: "preview",
   }, () => assert.equal(isTierCheckoutEnabledForUser(student), false));
 });
+
+test("Netlify public checkout requires a published production deploy", () => {
+  withSettings({
+    CASHFREE_ENVIRONMENT: "production",
+    EXAMBYTE_TIER_CHECKOUT_ENABLED: "true",
+    EXAMBYTE_TIER_PUBLIC_CHECKOUT_ENABLED: "true",
+    // Even a copied Vercel variable cannot open checkout in a Netlify preview.
+    VERCEL_ENV: "production",
+  }, () => {
+    assert.equal(isTierCheckoutEnabledForUser(student, {
+      context: "production", published: true,
+    }), true);
+    for (const deployment of [
+      { context: "deploy-preview", published: false },
+      { context: "production", published: false },
+      { context: "branch-deploy", published: true },
+      {},
+    ]) assert.equal(isTierCheckoutEnabledForUser(student, deployment), false);
+  });
+});
+
+test("Netlify keeps private checkout available to the designated test account", () => {
+  withSettings({
+    CASHFREE_ENVIRONMENT: "production",
+    EXAMBYTE_TIER_CHECKOUT_ENABLED: "true",
+    EXAMBYTE_TIER_TEST_USER_ID: owner,
+  }, () => {
+    const deployment = { context: "production", published: true };
+    assert.equal(isTierCheckoutEnabledForUser(owner, deployment), true);
+    assert.equal(isTierCheckoutEnabledForUser(student, deployment), false);
+  });
+});

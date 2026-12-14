@@ -20,13 +20,16 @@ export function getAccessOrderTierId(tierId) {
 
 // Checkout stays closed unless explicitly enabled. Public checkout requires
 // a separate switch on the live production deployment.
-export function isTierCheckoutEnabledForUser(userId) {
+export function isTierCheckoutEnabledForUser(userId, netlifyDeployment = null) {
   const validUser = typeof userId === "string" &&
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(userId);
   if (process.env.EXAMBYTE_TIER_CHECKOUT_ENABLED !== "true" || !validUser) return false;
 
   const environment = process.env.CASHFREE_ENVIRONMENT?.trim().toLowerCase();
-  if (environment === "production" && process.env.VERCEL_ENV === "production" &&
+  const publicProduction = netlifyDeployment
+    ? netlifyDeployment.context === "production" && netlifyDeployment.published === true
+    : process.env.VERCEL_ENV === "production";
+  if (environment === "production" && publicProduction &&
       process.env.EXAMBYTE_TIER_PUBLIC_CHECKOUT_ENABLED === "true") return true;
 
   const allowedUserId = process.env.EXAMBYTE_TIER_TEST_USER_ID?.trim().toLowerCase();

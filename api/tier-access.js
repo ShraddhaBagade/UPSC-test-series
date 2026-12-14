@@ -52,7 +52,7 @@ export default async function handler(req, res) {
       tierId,
       hasAccess: Boolean(orderTierId && order),
       pricePaise: getTierProduct(tierId)?.amountPaise ?? null,
-      checkoutEnabled: Boolean(getPassOrderTierId(tierId)) && isTierCheckoutEnabledForUser(user.id),
+      checkoutEnabled: Boolean(getPassOrderTierId(tierId)) && isTierCheckoutEnabledForUser(user.id, req.netlifyDeployment),
     });
   } catch (error) {
     console.error("Checking tier access failed:", error);

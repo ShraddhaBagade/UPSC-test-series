@@ -20,7 +20,7 @@ async function createTierOrder(req, res) {
   const orderTierId = getPassOrderTierId(tierId);
   const product = getTierProduct(tierId);
   if (!product || !orderTierId) throw new HttpError(400, "This test-series pass is not for sale yet.");
-  if (!isTierCheckoutEnabledForUser(user.id)) {
+  if (!isTierCheckoutEnabledForUser(user.id, req.netlifyDeployment)) {
     throw new HttpError(503, "Test-series checkout is not open yet.");
   }
 

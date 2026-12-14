@@ -51,3 +51,15 @@ test("rejects malformed JSON and oversized webhooks before invoking a handler", 
     }), { webhook: true });
   assert.equal(tooLarge.status, 413);
 });
+
+test("passes only platform deployment metadata to checkout handlers", async () => {
+  const response = await invokeVercelHandler(async (req, res) => {
+    assert.deepEqual(req.netlifyDeployment, {
+      context: "deploy-preview", published: false,
+    });
+    res.status(200).json({ ok: true });
+  }, new Request("https://example.netlify.app/api/tier-access", {
+    headers: { "X-Netlify-Context": "production" },
+  }), { deployment: { context: "deploy-preview", published: false } });
+  assert.equal(response.status, 200);
+});
