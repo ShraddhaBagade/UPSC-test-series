@@ -4,84 +4,7 @@ import { ArrowRight, CheckCircle2 } from "lucide-react";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
 import { useAuth } from "../lib/AuthContext";
-
-const studyMaterials = [
-  {
-    title: "Indian Polity",
-    text: "Quick revision notes",
-    pages: "42 pages",
-    price: "₹99",
-    image: "/images/subjects/polity.jpg",
-    sample: "/pdfs/samples/polity-sample.pdf",
-  },
-  {
-    title: "Modern History",
-    text: "Timeline and key facts",
-    pages: "38 pages",
-    price: "₹99",
-    image: "/images/subjects/modern-india.jpg",
-    sample: "/pdfs/samples/modern-history-sample.pdf",
-  },
-  {
-    title: "Indian Geography",
-    text: "Maps and concepts",
-    pages: "45 pages",
-    price: "₹99",
-    image: "/images/subjects/indian-geography.jpg",
-    sample: "/pdfs/samples/indian-geography-sample.pdf",
-  },
-  {
-    title: "Economics",
-    text: "Simple revision notes",
-    pages: "40 pages",
-    price: "₹99",
-    image: "/images/subjects/economics.jpg",
-    sample: "/pdfs/samples/economics-sample.pdf",
-  },
-  {
-    title: "Environment",
-    text: "Important topics",
-    pages: "35 pages",
-    price: "₹99",
-    image: "/images/subjects/environment.jpg",
-    sample: "/pdfs/samples/environment-sample.pdf",
-  },
-  {
-    title: "Science and Tech",
-    text: "Exam-focused notes",
-    pages: "32 pages",
-    price: "₹99",
-    image: "/images/subjects/science.jpg",
-    sample: "/pdfs/samples/science-sample.pdf",
-  },
-  {
-    title: "Ancient India",
-    text: "Ancient history revision notes",
-    pages: "PDF notes",
-    price: "₹99",
-    image: "/images/subjects/ancient-india.jpg",
-    cover: "from-amber-100 via-orange-100 to-rose-100",
-    sample: "/pdfs/samples/ancient-india-sample.pdf",
-  },
-  {
-    title: "Medieval Indian History",
-    text: "Medieval history revision notes",
-    pages: "PDF notes",
-    price: "₹99",
-    image: "/images/subjects/medieval-india.jpg",
-    cover: "from-violet-100 via-purple-100 to-pink-100",
-    sample: "/pdfs/samples/medieval-indian-history-sample.pdf",
-  },
-  {
-    title: "Art & Culture",
-    text: "Indian art and culture notes",
-    pages: "PDF notes",
-    price: "₹99",
-    image: "/images/subjects/art-culture.jpg",
-    cover: "from-teal-100 via-emerald-100 to-yellow-100",
-    sample: "/pdfs/samples/art-culture-sample.pdf",
-  },
-];
+import { studyMaterials } from "../lib/studyMaterials";
 
 const bundles = [
   {
@@ -500,13 +423,22 @@ export default function LandingPage() {
                       </span>
                     </div>
 
-                    <a
-                      href={material.sample}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="mt-5 block text-center text-sm font-semibold text-blue-700 hover:text-blue-800 dark:text-blue-300 dark:hover:text-blue-200">
-                      View sample pages
-                    </a>
+                    <div className="mt-5 flex items-center justify-between gap-3">
+                      <Link
+                        to={`/notes/${material.id}`}
+                        className="inline-flex items-center gap-1 text-sm font-bold text-amber-700 hover:text-amber-800 dark:text-amber-300 dark:hover:text-amber-200">
+                        View details
+                        <ArrowRight size={15} />
+                      </Link>
+
+                      <a
+                        href={material.sample}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-sm font-semibold text-blue-700 hover:text-blue-800 dark:text-blue-300 dark:hover:text-blue-200">
+                        Sample PDF
+                      </a>
+                    </div>
 
                     <button
                       type="button"

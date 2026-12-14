@@ -83,3 +83,16 @@ html.dark .border-slate-200,
 html.dark .border-yellow-100 {
   border-color: #334155 !important;
 }
+
+/* The timed exam uses a fixed light palette, even when the site is dark. */
+.exam-light {
+  color-scheme: light;
+}
+
+html.dark .exam-light [class~="bg-white"] {
+  background-color: #fff !important;
+}
+
+html.dark .exam-light .text-slate-900 {
+  color: #0f172a !important;
+}

@@ -142,7 +142,7 @@ async function createWatermarkedPdf(originalPdf, order) {
 async function createPrivateDownloadUrl(supabase, storagePath, filename) {
   const { data, error } = await supabase.storage
     .from(WATERMARKED_PDF_BUCKET)
-    .createSignedUrl(storagePath, 300, {
+    .createSignedUrl(storagePath, 60, {
       download: filename,
     });
 

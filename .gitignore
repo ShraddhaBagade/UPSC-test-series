@@ -42,3 +42,7 @@ server/data/
 
 # Logs
 *.log
+
+.vercel
+.env*
+supabase/.temp/

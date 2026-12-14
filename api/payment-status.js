@@ -3,8 +3,11 @@ import {
   cashfreeRequest,
   getSupabaseAdmin,
   requireMethod,
+  requireUser,
   sendJson,
 } from "../serverless/examByteServer.js";
+import { getTierProduct } from "../serverless/tierProduct.js";
+import { verifyAndFulfillTierOrder } from "../serverless/tierPayment.js";
 
 function getPaymentList(response) {
   if (Array.isArray(response)) return response;
@@ -68,6 +71,28 @@ export default async function handler(req, res) {
     }
 
     const supabase = getSupabaseAdmin();
+
+    if (req.query?.kind === "test_tier") {
+      const user = await requireUser(req);
+      const { data: order, error: tierError } = await supabase
+        .from("exambyte_tier_orders")
+        .select("id,cashfree_order_id,user_id,tier_id,access_scope,amount_paise,currency,status,paid_at")
+        .eq("cashfree_order_id", orderId)
+        .eq("user_id", user.id)
+        .maybeSingle();
+      if (tierError) throw new HttpError(500, "Could not check your test-series order.");
+      if (!order) throw new HttpError(404, "We could not match this order to your current login. Sign in with the account that started checkout on this site address, then check again.");
+      const status = await verifyAndFulfillTierOrder(supabase, order);
+      return sendJson(res, 200, {
+        status,
+        orderId,
+        tierId: order.tier_id,
+        title: order.access_scope === "tier_1_and_2"
+          ? "SSC CHSL Tier I + Tier II Test Series"
+          : getTierProduct(order.tier_id)?.title || "Test-series pass",
+        legacyTier2Coverage: order.access_scope === "tier_1_and_2",
+      });
+    }
 
     const { data: order, error: orderError } = await supabase
       .from("exambyte_orders")
