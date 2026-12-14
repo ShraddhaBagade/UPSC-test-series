@@ -6,6 +6,7 @@ import Footer from "../components/Footer";
 import { useAuth } from "../lib/AuthContext";
 import { getAuthReturnTo } from "../lib/authReturnTo";
 import { supabase } from "../lib/supabase";
+import { authCodeErrorMessage } from "../lib/authCodeError";
 
 function normaliseMobile(value) {
   const digits = value.replace(/\D/g, "");
@@ -86,7 +87,7 @@ export default function Register() {
       });
 
       if (sendError) {
-        setError(sendError.message || "Could not send your code.");
+        setError(authCodeErrorMessage(sendError));
         return;
       }
 

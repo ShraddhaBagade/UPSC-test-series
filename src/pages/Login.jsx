@@ -6,6 +6,7 @@ import Footer from "../components/Footer";
 import { useAuth } from "../lib/AuthContext";
 import { supabase } from "../lib/supabase";
 import { getAuthReturnTo } from "../lib/authReturnTo";
+import { authCodeErrorMessage } from "../lib/authCodeError";
 
 function savedCheckoutEmail() {
   try {
@@ -64,9 +65,8 @@ export default function Login() {
       });
 
       if (sendError) {
-        setError(
-          "We could not find an account for this email. Please create an account first.",
-        );
+        console.warn("Sign-in code request failed:", sendError.code || sendError.status || "unknown");
+        setError(authCodeErrorMessage(sendError));
         return;
       }
 
