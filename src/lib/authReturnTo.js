@@ -9,5 +9,5 @@ export function getAuthReturnTo(value) {
     if (match?.[0] === value) return value;
   }
 
-  return "/my-purchases";
+  return "/";
 }
