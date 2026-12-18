@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, ShieldCheck, X } from "lucide-react";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
@@ -26,6 +26,7 @@ export default function TierPayment({ asDialog = false, tierIdOverride, onBack, 
   const { tierId: routeTierId } = useParams();
   const tierId = tierIdOverride || routeTierId;
   const { user } = useAuth();
+  const navigate = useNavigate();
 
   const [catalog, setCatalog] = useState(localPreview ? LOCAL_CATALOG : null);
   const [loading, setLoading] = useState(!localPreview);
@@ -33,6 +34,7 @@ export default function TierPayment({ asDialog = false, tierIdOverride, onBack, 
 
   const [checkingAccess, setCheckingAccess] = useState(!localPreview);
   const [hasAccess, setHasAccess] = useState(null);
+  const [accessContext, setAccessContext] = useState(null);
   const [accessError, setAccessError] = useState("");
   const [pricePaise, setPricePaise] = useState(localPreview ? LOCAL_CATALOG.chslPass.pricePaise : null);
   const [checkoutEnabled, setCheckoutEnabled] = useState(false);
@@ -111,6 +113,7 @@ export default function TierPayment({ asDialog = false, tierIdOverride, onBack, 
     if (!user?.id) {
       setCheckingAccess(false);
       setHasAccess(null);
+      setAccessContext(null);
       setAccessError("Please sign in to check your test-series access.");
       return undefined;
     }
@@ -118,6 +121,7 @@ export default function TierPayment({ asDialog = false, tierIdOverride, onBack, 
     const controller = new AbortController();
     setCheckingAccess(true);
     setHasAccess(null);
+    setAccessContext(null);
     setPricePaise(null);
     setCheckoutEnabled(false);
     setAccessError("");
@@ -139,6 +143,7 @@ export default function TierPayment({ asDialog = false, tierIdOverride, onBack, 
         }
 
         if (!controller.signal.aborted) {
+          setAccessContext(`${user.id}:${tierId}`);
           setHasAccess(data.hasAccess);
           setPricePaise(Number.isInteger(data.pricePaise) ? data.pricePaise : null);
           setCheckoutEnabled(data.checkoutEnabled === true);
@@ -155,6 +160,12 @@ export default function TierPayment({ asDialog = false, tierIdOverride, onBack, 
     void checkAccess();
     return () => controller.abort();
   }, [tierId, user?.id]);
+
+  useEffect(() => {
+    if (checkingAccess || hasAccess !== true || accessContext !== `${user?.id}:${tierId}`) return;
+    if (asDialog) onClose?.();
+    else navigate("/tests", { replace: true });
+  }, [accessContext, asDialog, checkingAccess, hasAccess, navigate, onClose, tierId, user?.id]);
 
   const tier = catalog?.tiers.find((item) => item.id === tierId);
   const exam = catalog?.exams.find((item) => item.id === tier?.exam_id);
@@ -211,9 +222,6 @@ export default function TierPayment({ asDialog = false, tierIdOverride, onBack, 
     accessMessage = "Checking your tier access...";
   } else if (accessError) {
     accessMessage = accessError;
-  } else if (hasAccess) {
-    accessMessage =
-      "Your SSC CHSL Tier I pass is active. Published paid Tier I tests can be opened from the test catalog.";
   } else {
     accessMessage =
       "No SSC CHSL Tier I pass is recorded yet. One purchase covers published paid Tier I tests.";
@@ -274,9 +282,6 @@ export default function TierPayment({ asDialog = false, tierIdOverride, onBack, 
               </p>
             </div>
           </div>
-          <p className="mt-6 text-xs leading-5 text-[#655966] md:mt-auto">
-            Unlock published paid full-length and subject tests for Tier I. Mock 1 is free; Tier II is separate.
-          </p>
           <div className="hidden md:block"><PassArtwork /></div>
         </aside>
         <section className="px-6 pb-8 pt-8 sm:px-10 md:py-10">
@@ -300,21 +305,11 @@ export default function TierPayment({ asDialog = false, tierIdOverride, onBack, 
               <div className="mt-5 flex flex-wrap items-center gap-1.5 text-xs text-[#686376]">
                 <ShieldCheck size={15} className="text-[#677c69]" /> Signed in as <span className="break-all font-bold text-[#363241]">{user?.email || "Not signed in"}</span>
               </div>
-              {(checkingAccess || accessError || hasAccess) && (
+              {(checkingAccess || accessError) && (
                 <p role="status" className="mt-4 rounded-xl border border-[#e8e5ef] bg-[#faf9fd] p-3 text-xs leading-5 text-[#615b70]">{accessMessage}</p>
               )}
               {!user && <Link to={"/login?returnTo=" + encodeURIComponent("/tests/payment/" + tierId)}
                 className="mt-5 inline-flex w-full items-center justify-center rounded-xl bg-[#43344f] px-5 py-3 font-bold text-white">Sign in to continue</Link>}
-              {hasAccess && <Link to="/tests" className="mt-5 inline-flex font-bold text-[#5b4e80] hover:underline">Return to your tests</Link>}
-              {offer && (
-                <div className="mt-5 rounded-xl border border-[#e9dfc9] bg-[#fffaf0] p-4 text-sm leading-6 text-[#4d4350]">
-                  <p className="font-bold text-[#302a37]">What is available today</p>
-                  <p>{offer.paidMocksAvailable} paid full-length mocks and {offer.paidSubjectTestsAvailable} paid subject tests. Mock 1 is free for everyone.</p>
-                  {offer.comingSoonMockNumbers.length > 0 && (
-                    <p className="mt-2">Mocks {offer.comingSoonMockNumbers.join(", ")} are coming soon. This pass also unlocks them when published.</p>
-                  )}
-                </div>
-              )}
               {!offer && !offerError && !localPreview && !loading && (
                 <p role="status" className="mt-5 text-sm text-[#656172]">Checking current test availability...</p>
               )}
